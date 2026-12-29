@@ -16,3 +16,7 @@ javac -cp 'build/deps/*:build/classes' -d build/tests test/Check.java
 java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.Check
 javac -cp 'build/deps/*:build/classes' -d build/tests test/ProxyCheck.java
 java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.ProxyCheck
+curl -fsSL https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o build/test-json.jar
+echo '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  build/test-json.jar' | sha256sum -c -
+javac -cp 'build/deps/*:build/classes:build/test-json.jar' -d build/tests test/CloudCheck.java
+java -cp 'build/deps/*:build/tests:build/classes:build/test-json.jar' dev.odstudios.aether.CloudCheck

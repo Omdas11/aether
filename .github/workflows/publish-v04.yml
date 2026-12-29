@@ -1,0 +1,25 @@
+name: Publish Aether 0.4.0 alpha
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v04.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Android package
+        run: |
+          echo '1ff7c2f5cc77b18270af7e22d45f1ebdfc5d71c3953f63b8a1c4f0de38082967  dist/Aether-0.4.0-alpha.apk' | sha256sum -c -
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --verbose dist/Aether-0.4.0-alpha.apk
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.4.0-alpha dist/Aether-0.4.0-alpha.apk --prerelease --target "$GITHUB_SHA" --title 'Aether 0.4.0 alpha · Android ARM64' --notes-file RELEASES.md

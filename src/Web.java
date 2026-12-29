@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 
-final class Web {
+final class Web implements Cloud.Transport {
     private final OkHttpClient client;
     private volatile Call active;
     private volatile boolean stopped;
@@ -20,6 +20,17 @@ final class Web {
             .connectTimeout(mode==2?45:12,TimeUnit.SECONDS).retryOnConnectionFailure(false).readTimeout(35,TimeUnit.SECONDS).build();
     }
     void cancel(){stopped=true; Call c=active;if(c!=null)c.cancel();}
+    public String api(Request request)throws IOException{
+        active=client.newBuilder().readTimeout(150,TimeUnit.SECONDS).build().newCall(request);
+        if(stopped)throw new IOException("Stopped");
+        try(Response r=active.execute()){
+            if(r.isRedirect())throw new IOException("Sign-in or redirect required. Check endpoint credentials.");
+            if(!r.isSuccessful())throw new IOException("HTTP "+r.code()+" • Check the server, path and credentials.");
+            String body=r.peekBody(1048577).string();
+            if(body.length()>1048576)throw new IOException("Response too large");
+            return body;
+        }
+    }
     static HttpUrl check(String s) throws IOException {
         HttpUrl u=HttpUrl.parse(s);
         if(u==null||!u.isHttps()||!u.username().isEmpty()||!u.password().isEmpty())
@@ -27,7 +38,7 @@ final class Web {
         return u;
     }
     void get(String link, OutputStream out,long limit) throws IOException {
-        active=client.newCall(new Request.Builder().url(check(link)).header("User-Agent","Aether/0.2 Android").build());
+        active=client.newCall(new Request.Builder().url(check(link)).header("User-Agent","Aether/0.4 Android").build());
         if(stopped)throw new IOException("Cancelled");
         try(Response r=active.execute()){
             if(!r.isSuccessful())throw new IOException("HTTP "+r.code()+" • Use a direct link. Redirects are disabled.");

@@ -1,3 +1,5 @@
 OkHttp 3.14.9 and Okio 1.17.5 • Square, Inc. • Apache License 2.0
 AndroidX LocalBroadcastManager 1.1.0 • Android Open Source Project • Apache 2.0
 Guardian Project tor-android 0.4.9.18.1 • BSD 3-Clause • Java binding compiled without optional Nullable annotations
+Google Material Icons Round • Google • Apache License 2.0
+Manrope • The Manrope Project Authors • SIL OFL 1.1
