@@ -3,6 +3,17 @@ import java.io.*;
 import java.util.*;
 
 final class DeviceCpu {
+    static boolean accelerated(){
+        boolean seen=false;
+        try(BufferedReader in=new BufferedReader(new FileReader("/proc/cpuinfo"))){
+            for(String line;(line=in.readLine())!=null;)if(line.startsWith("Features")){
+                List<String> flags=Arrays.asList(line.split("\\s+"));
+                if(!flags.contains("asimddp")||!flags.contains("asimdhp"))return false;
+                seen=true;
+            }
+        }catch(Exception e){return false;}
+        return seen;
+    }
     static int fastCores(){
         try{
             File[] cores=new File("/sys/devices/system/cpu").listFiles(f->f.getName().matches("cpu[0-9]+"));

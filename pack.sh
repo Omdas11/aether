@@ -9,6 +9,7 @@ jar cf build/app.jar -C build/classes .
 java -cp build/r8.jar com.android.tools.r8.D8 --min-api 31 --lib "$JAR" --output build/dex build/app.jar build/deps/*.jar
 cd build
 "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded native/libaether.so -o lib/arm64-v8a/libaether.so
+"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded fast/libaether.so -o lib/arm64-v8a/libaether_fast.so
 zip -qj base.apk dex/*.dex
 (cd resources && zip -qr ../base.apk .)
 zip -q -0 base.apk lib/arm64-v8a/*.so

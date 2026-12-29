@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.*;
 
 public class Main extends Activity {
-    static { System.loadLibrary("aether"); }
+    static { System.loadLibrary(DeviceCpu.accelerated()?"aether_fast":"aether"); }
     private native String generate(String path,byte[] prompt,int budget,int[] usage,float temp,float repeat,int topK,float topP,int maxReply,int threads);
     int ink,panel,tint,fg,lavender,muted,aqua,gold,theme,appearance;
     boolean light,themePending;
