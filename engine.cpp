@@ -7,7 +7,7 @@
 #include <stdexcept>
 static std::mutex gate;
 extern "C" JNIEXPORT jstring JNICALL
-Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyteArray input,jint budget,jintArray usage) {
+Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyteArray input,jint budget,jintArray usage,jfloat temperature,jfloat repeat,jint topK,jfloat topP,jint maxReply,jint threads) {
     std::lock_guard<std::mutex> lock(gate);
     static const bool ready=[](){llama_backend_init();return true;}();
     auto clazz=e->GetObjectClass(app);
@@ -19,7 +19,7 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
         auto raw=llama_model_load_from_file(path,params);
         e->ReleaseStringUTFChars(file,path);
         std::unique_ptr<llama_model,decltype(&llama_model_free)> model(raw,llama_model_free);
-        if(!raw) throw std::runtime_error("Cannot open model. Choose a complete Qwen3 GGUF.");
+        if(!raw) throw std::runtime_error("Cannot open model. Choose a compatible GGUF.");
         auto vocab=llama_model_get_vocab(raw);
         std::string text(e->GetArrayLength(input),' ');
         e->GetByteArrayRegion(input,0,text.size(),(jbyte*)text.data());
@@ -27,12 +27,16 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
         int n=llama_tokenize(vocab,text.data(),text.size(),tokens.data(),2048,false,true);
         if(n<=0||n>1792) throw std::runtime_error("Context full. Clear the chat or shorten your message.");
         auto p=llama_context_default_params();
-        p.n_ctx=2048+budget+32; p.n_batch=256; p.n_threads=p.n_threads_batch=4;
+        p.n_ctx=1792+maxReply+budget+32; p.n_batch=256; p.n_threads=p.n_threads_batch=std::max(1,std::min(8,(int)threads));
         std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(raw,p),llama_free);
         if(!ctx) throw std::runtime_error("Insufficient memory. Try a smaller model.");
         std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(llama_sampler_chain_default_params()),llama_sampler_free);
-        llama_sampler_chain_add(sampler.get(),llama_sampler_init_top_k(20));
-        llama_sampler_chain_add(sampler.get(),llama_sampler_init_temp(0.7f));
+        // Seed the penalty with recent context, including the previous assistant reply.
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_penalties(128,repeat,0,0));
+        for(int i=std::max(0,n-128);i<n;i++)llama_sampler_accept(sampler.get(),tokens[i]);
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_top_k(topK));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_top_p(topP,1));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_temp(temperature));
         llama_sampler_chain_add(sampler.get(),llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
         auto send=[&](const char* data,int size){
             auto a=e->NewByteArray(size);
@@ -51,7 +55,7 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
         }
         std::string tail;
         bool thinking=budget>0;
-        while(counts[1]<256){
+        while(counts[1]<maxReply){
             if(thinking && counts[2]>=budget){
                 const std::string end="\n</think>\n\n";
                 llama_token close[16];

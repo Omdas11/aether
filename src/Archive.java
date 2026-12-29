@@ -37,7 +37,7 @@ final class Archive {
         return new JSONObject().put("aether",1).put("values",data).toString();
     }
     static String markdown(JSONObject c){
-        StringBuilder b=new StringBuilder("# Aether\n\n");
+        StringBuilder b=new StringBuilder("# ").append(c.optString("title","Aether")).append("\n\n");
         JSONArray items=c.optJSONArray("messages");
         for(int j=0;j<items.length();j++){
             JSONArray item=items.optJSONArray(j);

@@ -1,21 +1,51 @@
-# Aether • Android 0.6.0 alpha
+# Aether • Android 0.9.0 preview
 
-[Install the latest published ARM64 test APK (0.6.0)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
+[Download Preview 0.9 (ARM64)](https://github.com/Omdas11/aether/releases/download/v0.9.0-preview/Aether-0.9.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
-Android 12 or newer. Aether starts offline. It runs Qwen3 locally, with no account and no bundled model.
+Android 12 or newer. Aether starts offline. It runs Qwen3, Qwen2.5, Gemma 3 IT and SmolLM2 Instruct locally, with no account and no bundled model.
+
+## Offline tools
+
+Tap **Tools** below the chat composer, or open **Offline tools** in the drawer. The sliders inside the composer still open the chat and web shortcuts. Search by tool name or tap the star inside a tool to pin it. The tools use local Android document pickers and work in airplane mode without a downloaded chat model. Choose files already on your device. Third-party file providers control their own connectivity.
+
+- **PDF maker** fits up to 20 images onto A4 pages in order. Tap a page to reorder or remove it. Images are sampled to 1440 pixels on the long edge.
+- **Compress image** adjusts JPEG quality. **Crop image** adjusts aspect ratio and position. Both limit the long edge to 3072 pixels. Preview changes before saving. JPEG flattens transparency onto white.
+- **QR codes** creates PNGs and decodes gallery images locally with [ZXing Core 3.5.4](https://github.com/zxing/zxing) (Apache 2.0). Scanned text stays in the preview until copied.
+- **Age calculator** compares two dates. **Font styles** applies six Unicode mappings to Latin letters.
+- **Encryption** uses AES-256-GCM with PBKDF2-HMAC-SHA256 (600,000 iterations). The AE01 format includes a random 16-byte salt and 12-byte IV followed by ciphertext and a 16-byte tag. Text uses UTF-8 and Base64. Files are limited to 8 MiB. Restore the original file extension when saving decrypted data. Keep your originals until you verify recovery. Hashing and educational encodings are separate from encryption.
+- **File type** checks common signatures and reports possible mismatches. It cannot establish safety or fully classify container subtypes.
+- **ZIP archives** packs up to 100 selected files or extracts into a new folder in a selected directory. Extraction stops at 500 entries, 24 path levels or 512 MiB. Canceled or failed exports can leave partial files.
+
+## Developer
+
+Open **Developer → Live logs** from the drawer or Settings. Filter by App, Model, Cloud or Errors. Pause freezes the viewer while recording continues. Clear deletes the entire history, including hidden rows. Recording is on by default and keeps the latest 200 events in private app storage across restarts. Change capacity to 50, 200 or 500 events, or switch recording off. Reducing capacity discards older entries.
+
+Events include app state, transfer outcomes, local inference times and token counts, cloud provider names and HTTP status codes. Imported filenames, remote model IDs, prompts, replies, URLs, credentials and raw errors are excluded. Aether does not upload logs or include them in chat backups.
+
+Developer settings let you select up to eight CPU threads within the device's available core count, show timing in chat, keep the screen awake during local generation and record detailed progress. Thread changes apply to the next reply.
+
+Every chat message has a Copy button. Share opens the Android chooser for the selected response, preserving the original Markdown.
+
+## Model pricing and availability
+
+The model picker prioritizes exact IDs with published free offers. Uncheck **Listed free only** to view other models. Pricing labels are a local reference and may change. A listed model may still be unavailable, or billed on your account. Fetching the list sends no test prompts. See [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and [Groq limits](https://console.groq.com/docs/rate-limits).
+
+Open **Usage & Quota → Provider limits & balances** for the latest session reports, including rate-limit errors and provider consoles. Some providers omit remaining counts. OpenRouter's optional [key budget lookup](https://openrouter.ai/docs/api/reference/limits) checks the spending cap only. Local token counters cannot measure remaining account quota.
+
+Tap the info icon beside any Generation setting for a short explanation.
 
 ## Workspace
 
-Tap the menu in the upper left for New chat, your saved chats (tap to open, ••• to pin, export or delete), Models, Connections, Usage & Quota, Tools, Profile and Settings. Tap the avatar for Profile, where you can add a profile photo from this device; it is stored only in Aether's private storage and never uploaded. In Settings choose Light, Dark or System appearance plus a theme variant, including the new Mint Light. Assistant replies render Markdown (headings, lists, tables, code blocks with copy) and LaTeX math as formatted Unicode, fully offline; the raw text stays copyable and exportable. Screenshots are enabled, so chats may be visible in screen captures and Android task previews. Display name, photo, theme and counters stay local. Live readings refresh about every 1.5 seconds in the foreground.
+Tap the menu in the upper left for New chat, your saved chats (tap to open, ••• to rename, pin, export or delete), Models, Connections, Usage & Quota, Tools, Profile and Settings. Tap the avatar for Profile, where you can add a profile photo from this device; it is stored only in Aether's private storage and never uploaded. Tap a chat title to rename it. The header palette switches between light and dark. In Settings choose Light, Dark or System appearance plus a theme variant, including the new Mint Light. Assistant replies render Markdown (headings, lists, tables, code blocks with copy) and LaTeX math as formatted Unicode, fully offline; the raw text stays copyable and exportable. Screenshots are enabled, so chats may be visible in screen captures and Android task previews. Display name, photo, theme and counters stay local. Live readings refresh about every 1.5 seconds in the foreground.
 
 ## Get started
 
 1. Tap Offline to choose HTTPS or built-in Tor. Wait for Tor to establish a circuit before requesting a download. HTTPS uses Android’s active network.
-2. Open Models. Pick a verified Q4_K_M download from Hugging Face or import one trusted single-file Qwen3 GGUF under 2.5 GB. Allow notifications to see progress. Downloads require enough space for the old and new models until verification completes. Open Downloads to pause, resume or remove a partial file. A server that ignores a Range request restarts from zero.
-3. Tap the model pill in the composer to switch between the downloaded local model and connected cloud models without losing the open chat. Choose a thinking limit beside it. Off skips Qwen3 thinking. Low, Medium, High, XHigh and Max allow up to 64, 128, 256, 512 and 1,024 thinking tokens. The model can stop early. These are local budgets, independent of any cloud reasoning service. A separate 256-token reply budget applies. Aether remembers one prior exchange for context.
-4. Menu → Usage & Quota shows requests and input, thinking and output tokens by provider and by model, next to known free-tier quotas and the last remaining-quota headers a provider reported. Input includes formatting and previous context. Partial runs count after prompt processing. Model names and counts persist locally until reset. New chat saves the old conversation; saved chats sit in the left menu, one tap to open, ••• to pin, delete or export.
-5. Live profile readings include battery level, battery temperature where available, free RAM and process CPU averaged over available cores. GPU utilization requires readable Qualcomm KGSL counters. Aether performs inference on CPU.
-6. Tap + to open Tools. Set a default in Settings → Search provider. Choose DuckDuckGo, Wikipedia or Google Search grounding through an active Gemini model. Grounding can incur charges. Copy a result into Read for static HTML. Recap prepares a summary prompt. Review before sending. Save accepts direct HTTPS links up to 100 MB with confirmation. Search providers may challenge automated requests. General downloads do not follow redirects.
+2. Open Models. Pick a verified Q4_K_M download from Hugging Face or import one trusted single-file GGUF under 2.5 GB. Keep the family name in imported filenames for prompt selection. Unknown filenames default to Qwen3. The catalog includes two abliterated Qwen3 variants with reduced refusal behavior. Allow notifications to see progress. Downloads require enough space for the old and new models until verification completes. Open Downloads to check available space and app size, pause or resume a transfer, delete a partial file or remove the installed model while keeping chats. A server that ignores a Range request restarts from zero.
+3. Tap the model pill in the composer to switch between the downloaded local model and connected cloud models without losing the open chat. Choose a thinking limit beside it. Off skips Qwen3 thinking. Low, Medium, High, XHigh and Max allow up to 64, 128, 256, 512 and 1,024 thinking tokens. The model can stop early. These are local budgets, independent of any cloud reasoning service. Open Generation settings in the model menu or Settings to adjust temperature, repeat penalty, top K, top P and reply length (32–512 tokens, default 256). Settings are saved per local model. The repeat penalty defaults to 1.10 over the latest 128 tokens, including prompt context. Aether remembers one prior exchange for context.
+4. Menu → Usage & Quota shows requests and input, thinking and output tokens by provider and by model, next to known free-tier quotas and the last remaining-quota headers a provider reported. Input includes formatting and previous context. Partial runs count after prompt processing. Model names and counts persist locally until reset. New chat saves the old conversation; saved chats sit in the left menu, one tap to open, ••• to rename, pin, delete or export.
+5. Tap the device strip or open Profile → CPU & storage for a five-minute graph and session peak. Samples stay in memory while the activity exists. Storage shows available space, total app size including data, and the installed model size. Live readings include battery level, battery temperature where available, free RAM and process CPU averaged over available cores. GPU utilization requires readable Qualcomm KGSL counters. Aether performs inference on CPU.
+6. Tap the sliders icon to open Tools. The current local and cloud chat adapters accept text only. File attachments are disabled. Set a default in Settings → Search provider. Choose DuckDuckGo, Wikipedia or Google Search grounding through an active Gemini model. Grounding can incur charges. Copy a result into Read for static HTML. Recap prepares a summary prompt. Review before sending. Save accepts direct HTTPS links up to 100 MB with confirmation. Search providers may challenge automated requests. General downloads do not follow redirects.
 
 ## Data and offline controls
 

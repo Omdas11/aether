@@ -2,7 +2,8 @@
 set -eu
 mkdir -p build/{classes,dex,lib/arm64-v8a}
 aapt2 compile --dir res -o build/resources.zip
-aapt2 link -I "$JAR" --manifest AndroidManifest.xml -A assets build/resources.zip -o build/base.apk --java build
+sed 's/android:label="Aether"/android:label="Aether Preview"/' AndroidManifest.xml > build/AndroidManifest.xml
+aapt2 link -I "$JAR" --manifest build/AndroidManifest.xml --rename-manifest-package dev.odstudios.aether.preview -A assets build/resources.zip -o build/base.apk --java build
 javac -encoding UTF-8 -source 11 -target 11 -cp "$JAR:build/deps/*" -d build/classes src/*.java build/dev/odstudios/aether/R.java
 jar cf build/app.jar -C build/classes .
 d8 --min-api 31 --lib "$JAR" --output build/dex build/app.jar build/deps/*.jar

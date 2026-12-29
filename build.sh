@@ -26,3 +26,11 @@ javac -encoding UTF-8 -cp 'build/deps/*:build/classes' -d build/tests test/MdChe
 java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.MdCheck
 javac -cp 'build/deps/*:build/classes' -d build/tests test/ResumeCheck.java
 java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.ResumeCheck
+javac -cp 'build/classes' -d build/tests test/LocalCheck.java
+java -cp 'build/tests:build/classes' dev.odstudios.aether.LocalCheck
+javac -cp 'build/deps/*:build/classes:build/test-json.jar' -d build/tests test/QuotaCheck.java
+java -cp 'build/deps/*:build/tests:build/classes:build/test-json.jar' dev.odstudios.aether.QuotaCheck
+javac -cp 'build/deps/*:build/classes' -d build/tests test/DiagnosticsCheck.java
+java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.DiagnosticsCheck
+javac -encoding UTF-8 -cp 'build/deps/*:build/classes' -d build/tests test/OfflineCheck.java
+java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.OfflineCheck

@@ -18,6 +18,42 @@ final class Catalog {
         "1107408832",
         "bea197fd05bad4126cdfe3198b53e6458b731ba554d9bc33548d0259788a7ba8",
         "https://huggingface.co/bartowski/mlabonne_Qwen3-1.7B-abliterated-GGUF/resolve/fb7311cea48018c704b343c2ccabaa0cbc13f4f3/mlabonne_Qwen3-1.7B-abliterated-Q4_K_M.gguf"
+    },
+    {
+        "SmolLM2-135M-Instruct",
+        "105454432",
+        "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+        "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/09816acd5d99df7be770d85ea30822623dab342c/SmolLM2-135M-Instruct-Q4_K_M.gguf"
+    },
+    {
+        "SmolLM2-360M-Instruct",
+        "270590880",
+        "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2",
+        "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/7be6f65f1db715fe5dc5a4634c0d459b4eed42ec/SmolLM2-360M-Instruct-Q4_K_M.gguf"
+    },
+    {
+        "google_gemma-3-270m-it",
+        "253115168",
+        "c866c9f113f2e9aa2225c5997ede437392b8fa844ba5db9e4c77e315ffe20800",
+        "https://huggingface.co/bartowski/google_gemma-3-270m-it-GGUF/resolve/d127a4e2c6ed47fdf409a956867b604c040432f9/google_gemma-3-270m-it-Q4_K_M.gguf"
+    },
+    {
+        "google_gemma-3-1b-it",
+        "806058496",
+        "12bf0fff8815d5f73a3c9b586bd8fee8e7b248c935de70dec367679873d0f29d",
+        "https://huggingface.co/bartowski/google_gemma-3-1b-it-GGUF/resolve/116f76234503685a98f572982177b11d44ec8ff1/google_gemma-3-1b-it-Q4_K_M.gguf"
+    },
+    {
+        "Qwen2.5-0.5B-Instruct",
+        "397808192",
+        "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653",
+        "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
+    },
+    {
+        "mlabonne_Qwen3-0.6B-abliterated",
+        "396704704",
+        "cacbf2f07c675bee319a210a22244ad4a8ba86f79daf67b7ede1da14ce8e6b99",
+        "https://huggingface.co/bartowski/mlabonne_Qwen3-0.6B-abliterated-GGUF/resolve/685569d296a76f8189c3e88151ff36af1b65145e/mlabonne_Qwen3-0.6B-abliterated-Q4_K_M.gguf"
     }
 };
 }

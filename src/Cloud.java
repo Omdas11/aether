@@ -16,14 +16,14 @@ final class Cloud {
         "https://integrate.api.nvidia.com/v1","https://api.z.ai/api/paas/v4"};
     static final String[] quotaText={
         "Your server sets the limit","Your Codespace sets the limit","Kaggle GPU quota applies",
-        "Free tier per project in AI Studio (Flash-class models, no card)",
-        "Free tier per model, about 30 requests/min and 1,000/day (no card)",
+        "Project and model limits vary. Check AI Studio for your tier.",
+        "Limits vary by model. Groq reports daily requests and tokens per minute.",
         "Your endpoint sets the limit",
-        "Free models (:free and openrouter/free): 20 requests/min, 50/day; 1,000/day after a one-time $10 credit purchase. No card for the free plan",
-        "Free tier while no payment method is linked: 20 requests/min, 20/day and 200,000 tokens/day per listed model. Preview models, evaluation only",
-        "Experiment plan: monthly free allowance (about 1B tokens/month claimed), no card; phone verification may apply",
-        "Developer preview endpoints: about 40 requests/min, no card; phone verification and preview terms apply",
-        "GLM Flash models are $0 (GLM-4.7-Flash, GLM-4.5-Flash); rate limits are not published"};
+        "Free routes have separate daily and per-minute caps.",
+        "Your account plan controls free access and billing.",
+        "Check your workspace plan and model limits.",
+        "Preview access and limits vary by account.",
+        "Flash model availability and rate limits can vary."};
     static final String[] keyPage={null,null,null,"https://aistudio.google.com/apikey",
         "https://console.groq.com/keys",null,"https://openrouter.ai/settings/keys",
         "https://cloud.sambanova.ai","https://console.mistral.ai/api-keys",
@@ -86,6 +86,11 @@ final class Cloud {
         if(result.has("error"))throw new IOException("Kaggle rejected the session.");
         return "Session requested. Check Kaggle for availability and quota.";
     }
+    boolean estimated;
+    final java.util.Map<String,String> outcomes=new java.util.HashMap<>();
+    String label(String id){
+        return Quota.price(kind,id)+(estimated?" · Fallback list":"")+outcomes.getOrDefault(id,"");
+    }
     String check(Transport web)throws Exception{
         if(kind==2){
             String[] pair=address.split("/");
@@ -96,16 +101,18 @@ final class Cloud {
             if(!state.matches("[a-zA-Z_ ]{1,60}"))throw new IOException("Unexpected notebook status");
             return address+" • "+state;
         }
-        models.clear();
+        estimated=false;models.clear();
         try{fetch(web);}catch(IOException e){
             // Never mask a bad key with fallback models.
-            if(fallback[kind]==null||String.valueOf(e.getMessage()).startsWith("Access denied"))throw e;
+            if(fallback[kind]==null||!String.valueOf(e.getMessage()).startsWith("HTTP 404"))throw e;
+            estimated=true;
             models.clear();
             for(String m:fallback[kind])models.add(m);
         }
         filterFree();
         if(models.isEmpty())throw new IOException("No supported models returned. Check access and start your model server.");
-        model=models.get(0);
+        models.sort(java.util.Comparator.comparingInt(m->Quota.free(kind,m)?0:Quota.paid(kind,m)?2:1));
+        if(model.isEmpty())model=models.get(0);
         return names[kind]+" connected • "+model;
     }
     /** Keep the free promise: OpenRouter shows only $0 models; SambaNova and
@@ -113,8 +120,7 @@ final class Cloud {
     void filterFree(){
         if(kind==6){
             models.removeIf(m->!m.equals("openrouter/free")&&!m.endsWith(":free"));
-            if(!models.contains("openrouter/free"))models.add(0,"openrouter/free");
-            else{models.remove("openrouter/free");models.add(0,"openrouter/free");}
+            if(models.contains("openrouter/free")){models.remove("openrouter/free");models.add(0,"openrouter/free");}
         }else if(kind==7||kind==10){
             java.util.ArrayList<String> free=new java.util.ArrayList<>();
             for(String want:fallback[kind])

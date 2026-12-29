@@ -40,6 +40,7 @@ public class Transfer extends Service {
         NotificationManager nm=getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Model downloads",NotificationManager.IMPORTANCE_LOW));
         startForeground(41,notification("Starting download",-1,true));
+        Main.logs.record(Diagnostics.Event.DOWNLOAD);
         new Thread(()->{
             File file=part(this,i);
             String end;
@@ -51,8 +52,8 @@ public class Transfer extends Service {
                 if(job.stopped)throw new IOException("Paused");
                 if(!file.renameTo(new File(getFilesDir(),"local.gguf")))throw new IOException("Cannot install model");
                 getSharedPreferences("local",0).edit().putString("model",entry[0]).putLong("installed",System.currentTimeMillis()).apply();
-                end="Model installed";
-            }catch(Exception e){end=job.stopped?"Paused":e instanceof IOException&&e.getMessage()!=null?e.getMessage():"Transfer interrupted";}
+                Main.logs.record(Diagnostics.Event.INSTALLED);end="Model installed";
+            }catch(Exception e){Main.logs.record(job.stopped?Diagnostics.Event.INTERRUPTED:Diagnostics.Event.DOWNLOAD_ERROR);end=job.stopped?"Paused":e instanceof IOException&&e.getMessage()!=null?e.getMessage():"Transfer interrupted";}
             String msg=end;
             getMainExecutor().execute(()->{
                 status=msg;stopForeground(STOP_FOREGROUND_REMOVE);

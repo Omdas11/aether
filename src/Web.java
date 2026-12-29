@@ -30,18 +30,15 @@ final class Web implements Cloud.Transport {
             .connectTimeout(mode==2?45:12,TimeUnit.SECONDS).retryOnConnectionFailure(false).readTimeout(35,TimeUnit.SECONDS).build();
     }
     void cancel(){stopped=true; Call c=active;if(c!=null)c.cancel();}
-    volatile String quota="No quota reported by this provider";
+    volatile String quota="";
+    volatile int status;
     public String api(Request request)throws IOException{
         active=client.newBuilder().readTimeout(150,TimeUnit.SECONDS).build().newCall(request);
         if(stopped)throw new IOException("Stopped");
         try(Response r=active.execute()){
-            String left=r.header("x-ratelimit-remaining-requests"),tokens=r.header("x-ratelimit-remaining-tokens");
-            if(left==null)left=r.header("x-ratelimit-remaining");
-            String reset=r.header("x-ratelimit-reset-requests");
-            if(reset==null)reset=r.header("retry-after");
-            if(left!=null||tokens!=null)quota="Remaining in provider window • "+(left==null?"—":left)+" requests / "+(tokens==null?"—":tokens)+" tokens"
-                +(reset==null?"":" • resets "+reset);
-            if(r.code()==429)throw new IOException("Provider limit reached. Check your quota or retry later.");
+            status=r.code();
+            quota=Quota.read(r);
+            if(status==429||status==402)throw new IOException(quota);
             if(r.code()==401||r.code()==403)throw new IOException("Access denied. Check the key and provider permissions.");
             if(r.isRedirect())throw new IOException("Sign-in or redirect required. Check endpoint credentials.");
             if(!r.isSuccessful())throw new IOException("HTTP "+r.code()+" • Check the server, path and credentials.");
