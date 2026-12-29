@@ -1156,7 +1156,7 @@ public class Main extends Activity {
             .setNegativeButton("Keep",null)
             .setPositiveButton("Delete",(d,i)->{
                 if(busy||Transfer.running||!current().equals(name)){notice("The model is in use or has changed.");return;}
-                worker.execute(lite::release);
+                worker.execute(this::releaseModels);
                 if(model().exists()&&!model().delete()){notice("Could not remove model.");return;}
                 prefs.edit().remove("model").remove("installed").apply();
                 if("Model installed".equals(Transfer.status))Transfer.current=-1;
@@ -1224,7 +1224,7 @@ public class Main extends Activity {
             awaiting=i;prefs.edit().putBoolean("asked",true).apply();
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},77);return;
         }
-        worker.execute(lite::release);Transfer.begin(this,i);downloads();
+        worker.execute(this::releaseModels);Transfer.begin(this,i);downloads();
     }
     public void onRequestPermissionsResult(int id,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(id,permissions,grants);
@@ -1298,7 +1298,7 @@ public class Main extends Activity {
                 lavender,n==threadCount(),()->{
                     prefs.edit().putInt("dev.threads",n).apply();
                     meters[3].setText(n+" ▾");
-                    worker.execute(lite::release);
+                    worker.execute(this::releaseModels);
                 });
         }
         s.show();
@@ -1975,7 +1975,7 @@ public class Main extends Activity {
                 logs.localStart(name,threads);
                 inferenceStart=SystemClock.elapsedRealtime();firstToken=-1;
                 boolean useLite=Catalog.lite(name);
-                if(!useLite)lite.release();
+                if(!useLite)lite.release();else releaseGguf();
                 String err=useLite?lite.reply(this,q,config,threads):generate(model().getAbsolutePath(),prompt.getBytes(StandardCharsets.UTF_8),limit,stats,
                     config[0]/100f,config[1]/100f,config[2],config[3]/100f,config[4],threads);
                 if(!useLite&&!stop&&err!=null&&err.startsWith("Context full")&&!previousAnswer.isEmpty()){
@@ -2045,7 +2045,7 @@ public class Main extends Activity {
         if(id>=21&&id<=23){documentResult(id,uri);return;}
         if(id==1&&Transfer.running){notice("Pause the model transfer first.");return;}
         if(id==1)task("Importing…",()->{
-            lite.release();
+            releaseModels();
             File tmp=new File(getFilesDir(),"import.part");
             boolean isLite;
             try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){
@@ -2131,6 +2131,12 @@ public class Main extends Activity {
             return "Profile photo saved on this device";
         });
     }
-    protected void onStop(){worker.execute(lite::release);super.onStop();}
-    protected void onDestroy(){torPanel.clear();if(mode==2)Transfer.pause();telemetry.shutdownNow();routes.close();stop=true;Web w=web;if(w!=null)w.cancel();worker.execute(lite::release);worker.shutdown();super.onDestroy();}
+    private native void releaseGguf();
+    void releaseModels(){lite.release();releaseGguf();}
+    public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        if(!worker.isShutdown())worker.execute(this::releaseModels);
+    }
+    protected void onStop(){worker.execute(this::releaseModels);super.onStop();}
+    protected void onDestroy(){torPanel.clear();if(mode==2)Transfer.pause();telemetry.shutdownNow();routes.close();stop=true;Web w=web;if(w!=null)w.cancel();worker.execute(this::releaseModels);worker.shutdown();super.onDestroy();}
 }

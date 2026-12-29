@@ -4,8 +4,17 @@
 #include <string>
 #include <memory>
 #include <mutex>
+#include <sys/stat.h>
 #include <stdexcept>
 static std::mutex gate;
+static std::unique_ptr<llama_model,decltype(&llama_model_free)> cached(nullptr,llama_model_free);
+static std::string cached_path;
+static struct stat identity{};
+extern "C" JNIEXPORT void JNICALL
+Java_dev_odstudios_aether_Main_releaseGguf(JNIEnv*,jobject){
+    std::lock_guard<std::mutex> lock(gate);
+    cached.reset();cached_path.clear();
+}
 extern "C" JNIEXPORT jstring JNICALL
 Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyteArray input,jint budget,jintArray usage,jfloat temperature,jfloat repeat,jint topK,jfloat topP,jint maxReply,jint threads) {
     std::lock_guard<std::mutex> lock(gate);
@@ -16,9 +25,17 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
         const char* path=e->GetStringUTFChars(file,nullptr);
         auto params=llama_model_default_params();
         params.n_gpu_layers=0;
-        auto raw=llama_model_load_from_file(path,params);
+        struct stat current{};
+        bool valid=stat(path,&current)==0;
+        if(!valid||cached_path!=path||current.st_ino!=identity.st_ino||current.st_dev!=identity.st_dev){
+            cached.reset();cached_path.clear();
+        }
+        if(valid&&!cached){
+            cached.reset(llama_model_load_from_file(path,params));
+            if(cached){cached_path=path;identity=current;}
+        }
         e->ReleaseStringUTFChars(file,path);
-        std::unique_ptr<llama_model,decltype(&llama_model_free)> model(raw,llama_model_free);
+        auto raw=cached.get();
         if(!raw) throw std::runtime_error("Cannot open model. Choose a compatible GGUF.");
         auto vocab=llama_model_get_vocab(raw);
         std::string text(e->GetArrayLength(input),' ');
