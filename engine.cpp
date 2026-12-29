@@ -1,0 +1,58 @@
+#include <jni.h>
+#include "llama.h"
+#include <vector>
+#include <string>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+static std::mutex gate;
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyteArray input) {
+    std::lock_guard<std::mutex> lock(gate);
+    static const bool ready=[](){llama_backend_init();return true;}();
+    auto clazz=e->GetObjectClass(app);
+    auto stream=e->GetMethodID(clazz,"piece","([B)Z");
+    try {
+        const char* path=e->GetStringUTFChars(file,nullptr);
+        auto params=llama_model_default_params();
+        params.n_gpu_layers=0;
+        auto raw=llama_model_load_from_file(path,params);
+        e->ReleaseStringUTFChars(file,path);
+        std::unique_ptr<llama_model,decltype(&llama_model_free)> model(raw,llama_model_free);
+        if(!raw) throw std::runtime_error("Cannot open model. Choose a complete Qwen3 GGUF.");
+        auto vocab=llama_model_get_vocab(raw);
+        std::string text(e->GetArrayLength(input),' ');
+        e->GetByteArrayRegion(input,0,text.size(),(jbyte*)text.data());
+        std::vector<llama_token> tokens(2048);
+        int n=llama_tokenize(vocab,text.data(),text.size(),tokens.data(),2048,false,true);
+        if(n<=0||n>1792) throw std::runtime_error("Context full. Clear the chat or shorten your message.");
+        auto p=llama_context_default_params();
+        p.n_ctx=2048; p.n_batch=256; p.n_threads=p.n_threads_batch=4;
+        std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(raw,p),llama_free);
+        if(!ctx) throw std::runtime_error("Insufficient memory. Try a smaller model.");
+        std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(llama_sampler_chain_default_params()),llama_sampler_free);
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_top_k(20));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_temp(0.7f));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+        auto send=[&](const char* data,int size){
+            auto a=e->NewByteArray(size);
+            if(size)e->SetByteArrayRegion(a,0,size,(const jbyte*)data);
+            bool more=e->CallBooleanMethod(app,stream,a);
+            e->DeleteLocalRef(a);
+            return more;
+        };
+        for(int i=0;i<n;i+=256){
+            if(!send("",0))return nullptr;
+            if(llama_decode(ctx.get(),llama_batch_get_one(tokens.data()+i,std::min(n-i,256))))throw std::runtime_error("Prompt failed.");
+        }
+        for(int i=0;i<256;i++){
+            auto id=llama_sampler_sample(sampler.get(),ctx.get(),-1);
+            if(llama_vocab_is_eog(vocab,id)) break;
+            char b[4096];
+            int len=llama_token_to_piece(vocab,id,b,sizeof b,0,false);
+            if(len<0||!send(b,len))break;
+            if(llama_decode(ctx.get(),llama_batch_get_one(&id,1)))throw std::runtime_error("Generation stopped.");
+        }
+        return nullptr;
+    }catch(const std::exception& ex){return e->NewStringUTF(ex.what());}
+}
