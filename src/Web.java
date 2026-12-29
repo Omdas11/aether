@@ -80,11 +80,14 @@ final class Web implements Cloud.Transport {
         throw new IOException("Invalid range or download error • HTTP "+status);
     }
     void verify(File target,String[] entry)throws Exception{
+        verifyFile(target,entry,()->stopped);
+    }
+    static void verifyFile(File target,String[] entry,java.util.function.BooleanSupplier cancelled)throws Exception{
         var digest=java.security.MessageDigest.getInstance("SHA-256");
         try(InputStream in=new FileInputStream(target)){
             byte[] buf=new byte[262144];
             for(int n;(n=in.read(buf))!=-1;){
-                if(stopped)throw new IOException("Paused");
+                if(cancelled.getAsBoolean())throw new IOException("Paused");
                 digest.update(buf,0,n);
             }
         }

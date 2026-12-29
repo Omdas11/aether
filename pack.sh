@@ -6,10 +6,11 @@ sed 's/android:label="Aether"/android:label="Aether Preview"/' AndroidManifest.x
 aapt2 link -I "$JAR" --manifest build/AndroidManifest.xml --rename-manifest-package dev.odstudios.aether.preview -A assets build/resources.zip -o build/base.apk --java build
 javac -encoding UTF-8 -source 11 -target 11 -cp "$JAR:build/deps/*" -d build/classes src/*.java build/dev/odstudios/aether/R.java
 jar cf build/app.jar -C build/classes .
-d8 --min-api 31 --lib "$JAR" --output build/dex build/app.jar build/deps/*.jar
+java -cp build/r8.jar com.android.tools.r8.D8 --min-api 31 --lib "$JAR" --output build/dex build/app.jar build/deps/*.jar
 cd build
 "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded native/libaether.so -o lib/arm64-v8a/libaether.so
 zip -qj base.apk dex/*.dex
+(cd resources && zip -qr ../base.apk .)
 zip -q -0 base.apk lib/arm64-v8a/*.so
 zipalign -P 16 -f 4 base.apk aligned.apk
 if [ ! -f debug.jks ]; then

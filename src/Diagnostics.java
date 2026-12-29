@@ -17,7 +17,7 @@ final class Diagnostics {
         DOWNLOAD("Model","Download started"), INSTALLED("Model","Download verified and installed"),
         INTERRUPTED("Model","Download paused"), DOWNLOAD_ERROR("Model","Download failed",true),
         LOCAL("Model","Local generation started · %d threads"),
-        LOAD_ERROR("Model","Cannot load GGUF · %d ms",true),
+        LOAD_ERROR("Model","Cannot load model · %d ms",true),
         MEMORY_ERROR("Model","Insufficient memory · %d ms",true),
         LIMIT_ERROR("Model","Context full · %d ms",true),
         EMPTY("Model","No output · %d ms",true),

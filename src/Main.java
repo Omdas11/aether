@@ -105,7 +105,7 @@ public class Main extends Activity {
     }
     Button identity;
     TextView[] meters=new TextView[5];
-    String[] metricNames={"Battery","Temp","App CPU","GPU","Free RAM"};
+    String[] metricNames={"Battery","Temp","App CPU","Threads","Free RAM"};
     final Monitor monitor=new Monitor();
     final ExecutorService telemetry=Executors.newSingleThreadExecutor();
     final CpuHistory history=new CpuHistory();
@@ -153,7 +153,7 @@ public class Main extends Activity {
                     if(!busy&&!shownModel.equals(current()))switchTab(tab);
                     history.add(SystemClock.elapsedRealtime(),percent);
                     if(chart!=null)chart.invalidate();
-                    for(int i=0;i<5;i++)meters[i].setText(values[i]);
+                    for(int i=0;i<5;i++)if(i!=3)meters[i].setText(values[i]);
                     if(detail!=null)detail.setText(details());
                     root.removeCallbacks(this);root.postDelayed(this,1500);
                 });
@@ -177,6 +177,11 @@ public class Main extends Activity {
                 t.setAutoSizeTextTypeUniformWithConfiguration(9,t==k?11:13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                 cell.addView(t,-1,dp(16));
             }
+            if(i==3){
+                v.setText(threadCount()+" ▾");v.setTextColor(lavender);k.setTextColor(lavender);
+                ripple(cell,panel,16);cell.setMinimumHeight(dp(48));cell.setGravity(Gravity.CENTER);
+                cell.setOnClickListener(view->threadPicker());
+            }
             v.setTypeface(bold);meters[i]=v;flex(rail,cell);
         }
         rail.setOnClickListener(v->performance());
@@ -186,7 +191,8 @@ public class Main extends Activity {
     volatile Web web;
     int mode,tab;
     boolean busy;
-    File model;
+    final LiteChat lite=new LiteChat();
+    File model(){return Transfer.installed(this,Catalog.lite(current()));}
     LinearLayout root,feed;
     ScrollView scroll;
     EditText input;
@@ -357,7 +363,7 @@ public class Main extends Activity {
         TextView subtitle=label("What can I help with?",24,fg);
         subtitle.setGravity(Gravity.CENTER);subtitle.setPadding(0,dp(2),0,dp(24));stage.addView(subtitle);
         LinearLayout actions=line();actions.setGravity(Gravity.CENTER);
-        Button browse=chip(remote!=null?"Cloud model":model.exists()?"Models":"Add model",R.drawable.ic_memory,this::modelMenu);
+        Button browse=chip(remote!=null?"Cloud model":model().exists()?"Models":"Add model",R.drawable.ic_memory,this::modelMenu);
         Button search=chip("Search",R.drawable.ic_search,()->{if(!busy){switchTab(1);if(mode==0)choose();else input.requestFocus();}});
         actions.addView(browse);actions.addView(new Space(this),dp(8),1);actions.addView(search);stage.addView(actions);
         feed.addView(stage,-1,-2);notice("");
@@ -674,6 +680,7 @@ public class Main extends Activity {
     }
 
     String displayModel(String name){
+        if(Catalog.lite(name))return "Gemma 4 E2B";
         return name.replace("Qwen_Qwen","Qwen").replace("mlabonne_","").replace("google_gemma-3-","Gemma 3 ")
             .replace("270m-it","270M").replace("1b-it","1B");
     }
@@ -686,7 +693,7 @@ public class Main extends Activity {
         return values;
     }
     void tune(){
-        if(!model.exists()){models();return;}
+        if(!model().exists()){models();return;}
         String name=current();
         Sheet s=new Sheet("Generation settings");
         s.block(displayModel(name)+"  ·  Local only\nHigher temperature adds variety. Raise repeat penalty slightly for loops. 1.00 disables it.");
@@ -697,6 +704,7 @@ public class Main extends Activity {
             "Keeps the most likely tokens until their combined probability reaches this value. At 0.90 that means 90% of the probability after Top K. Lower values narrow the choices. 1.00 turns this filter off.",
             "By default the model decides when to stop. You can set a token budget or stop manually. Very long answers can lose earlier details as the context rolls forward."
         };
+        if(Catalog.lite(name))help[4]="Gemma 4 shares 4096 tokens between the prompt, previous turn and reply. A shorter history leaves more room for output.";
         int[] values=parameters(name),min={0,100,1,5},max={150,150,100,100};
         String[] labels={"Temperature","Repeat penalty · 128 tokens","Top K","Top P","Reply tokens"};
         for(int i=0;i<values.length;i++){
@@ -767,7 +775,7 @@ public class Main extends Activity {
                     .queryStatsForUid(getApplicationInfo().storageUuid,getApplicationInfo().uid);
                 total=size(stats.getAppBytes()+stats.getDataBytes());
             }catch(Exception ignored){}
-            String text="Available storage  ·  "+free+"\nAether total  ·  "+total+"\nInstalled model  ·  "+size(model.length());
+            String text="Available storage  ·  "+free+"\nAether total  ·  "+total+"\nInstalled model  ·  "+size(model().length());
             runOnUiThread(()->block.setText(text));
         });
     }
@@ -1053,16 +1061,19 @@ public class Main extends Activity {
             public View getView(int i,View v,ViewGroup parent){
                 TextView t=(TextView)super.getView(i,v,parent);
                 String id=getItem(i);
-                t.setSingleLine(false);t.setText(id+"\n"+c.label(id));t.setTextColor(Quota.free(c.kind,id)?lavender:fg);
+                String group=Catalog.group(id);
+                String heading=i==0||!group.equals(Catalog.group(getItem(i-1)))?group+"\n":"";
+                t.setSingleLine(false);t.setText(heading+id+"\n"+c.label(id));t.setTextColor(Quota.free(c.kind,id)?lavender:fg);
                 t.setTypeface(regular);t.setTextSize(14);t.setPadding(dp(10),dp(12),dp(10),dp(12));return t;
             }
         };
         results.setAdapter(adapter);s.list.addView(results,-1,dp(340));
         TextView empty=label("No matches. Uncheck the filter or change your search.",14,muted);s.add(empty);
+        var grouped=Catalog.grouped(c.models);
         Runnable fill=()->{
             String q=filter.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
             adapter.setNotifyOnChange(false);adapter.clear();
-            for(String m:c.models)if((!only.isChecked()||Quota.free(c.kind,m))&&m.toLowerCase(java.util.Locale.ROOT).contains(q))adapter.add(m);
+            for(String m:grouped)if((!only.isChecked()||Quota.free(c.kind,m))&&Catalog.matches(m,q))adapter.add(m);
             adapter.notifyDataSetChanged();
             empty.setVisibility(adapter.isEmpty()?View.VISIBLE:View.GONE);
             results.setVisibility(adapter.isEmpty()?View.GONE:View.VISIBLE);
@@ -1106,11 +1117,12 @@ public class Main extends Activity {
         if(busy||Transfer.running){notice("Finish the task or pause the download first.");return;}
         String name=current();
         builder().setTitle("Delete "+displayModel(name)+"?")
-            .setMessage("Remove "+size(model.length())+" from this device. Your chats and generation settings will stay saved.")
+            .setMessage("Remove "+size(model().length())+" from this device. Your chats and generation settings will stay saved.")
             .setNegativeButton("Keep",null)
             .setPositiveButton("Delete",(d,i)->{
                 if(busy||Transfer.running||!current().equals(name)){notice("The model is in use or has changed.");return;}
-                if(model.exists()&&!model.delete()){notice("Could not remove model.");return;}
+                worker.execute(lite::release);
+                if(model().exists()&&!model().delete()){notice("Could not remove model.");return;}
                 prefs.edit().remove("model").remove("installed").apply();
                 if("Model installed".equals(Transfer.status))Transfer.current=-1;
                 switchTab(tab);
@@ -1145,8 +1157,8 @@ public class Main extends Activity {
             summary.postDelayed(this,500);
         }};
         s.caption("INSTALLED MODEL");
-        if(model.exists()){
-            s.block(displayModel(current())+"  ·  "+size(model.length()));
+        if(model().exists()){
+            s.block(displayModel(current())+"  ·  "+size(model().length()));
             deleteModelRow(s,true);
         }else s.block("No installed model");
         boolean partial=false;
@@ -1177,7 +1189,7 @@ public class Main extends Activity {
             awaiting=i;prefs.edit().putBoolean("asked",true).apply();
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},77);return;
         }
-        Transfer.begin(this,i);downloads();
+        worker.execute(lite::release);Transfer.begin(this,i);downloads();
     }
     public void onRequestPermissionsResult(int id,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(id,permissions,grants);
@@ -1197,7 +1209,7 @@ public class Main extends Activity {
     void drawer(){
         if(!busy)saveChat();
         Popup p=new Popup("Aether",true);
-        p.note("Preview 0.11.0");
+        p.note("Preview 0.12.0");
         p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
         p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
         p.section("CHATS");
@@ -1225,7 +1237,7 @@ public class Main extends Activity {
             p.list.addView(row);
         }
         p.section("WORKSPACE");
-        p.add(R.drawable.ic_memory,"Models",model.exists()?current():"Browse or import",false,this::models);
+        p.add(R.drawable.ic_memory,"Models",model().exists()?current():"Browse or import",false,this::models);
         p.add(R.drawable.ic_hub,"Connections",modes[mode]+(remote==null?"":"  ·  "+Cloud.names[remote.kind]),false,this::choose);
         p.add(R.drawable.ic_insights,"Usage & Quota","Tokens, requests and provider limits",false,this::usage);
         p.add(R.drawable.ic_tune,"Offline tools","Images, documents and utilities",false,this::offlineTools);
@@ -1240,7 +1252,22 @@ public class Main extends Activity {
     }
     static volatile Diagnostics logs;
     long inferenceStart,firstToken;
-    int maxThreads(){return Math.min(8,Runtime.getRuntime().availableProcessors());}
+    int maxThreads(){return Runtime.getRuntime().availableProcessors();}
+    void threadPicker(){
+        Sheet s=new Sheet("CPU threads");
+        int max=maxThreads();
+        s.block("Applies to the next local reply. More threads can increase heat and battery use. Compare reply times as well as CPU usage.");
+        for(int i=1;i<=max;i++){
+            int n=i;
+            s.link(R.drawable.ic_memory,n+(n==1?" thread":" threads"),n==max?"All available cores":n==4?"Default":"",
+                lavender,n==threadCount(),()->{
+                    prefs.edit().putInt("dev.threads",n).apply();
+                    meters[3].setText(n+" ▾");
+                    worker.execute(lite::release);
+                });
+        }
+        s.show();
+    }
     int threadCount(){return Math.max(1,Math.min(maxThreads(),prefs.getInt("dev.threads",4)));}
     boolean recording(){return prefs.getBoolean("dev.record",true);}
     int logLimit(){return prefs.getInt("dev.limit",200);}
@@ -1277,16 +1304,11 @@ public class Main extends Activity {
         });
         s.block("Older events are removed when the limit is reached or reduced. Logs exclude chat text, files, URLs and credentials. They stay outside chat backups.");
         s.caption("LOCAL INFERENCE");
-        s.item("CPU threads  ·  "+threadCount()+"\nFewer threads can reduce heat and battery drain.",()->{
-            String[] choices=new String[maxThreads()];
-            for(int i=0;i<choices.length;i++)choices[i]=(i+1)+(i==0?" thread":" threads");
-            builder().setTitle("Threads for the next reply").setItems(choices,(d,i)->
-                prefs.edit().putInt("dev.threads",i+1).apply()).setOnDismissListener(d->{if(!isFinishing()&&!isDestroyed())developer();}).show();
-        });
+        s.item("CPU threads  ·  "+threadCount(),this::threadPicker);
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
         s.caption("RUNTIME");
-        s.block("Aether 0.11.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nllama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.12.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1346,14 +1368,14 @@ public class Main extends Activity {
         }
         s.caption("CHAT");
         s.link(R.drawable.ic_search,"Search provider",providers[provider()],aqua,false,this::searchChoice);
-        if(model.exists())s.item("Generation settings\nTemperature, repetition and response length",this::tune);
-        if(model.exists()&&Prompt.thinking(current()))s.link(R.drawable.ic_bolt,"Thinking budget",levels[level]+"  ·  Local models",gold,false,this::thinking);
+        if(model().exists())s.item("Generation settings\nTemperature, repetition and response length",this::tune);
+        if(model().exists()&&Prompt.thinking(current()))s.link(R.drawable.ic_bolt,"Thinking budget",levels[level]+"  ·  Local models",gold,false,this::thinking);
         boolean live=prefs.getBoolean("meters",true);
         s.link(R.drawable.ic_insights,"Live device strip",live?"Shown in chat":"Hidden from chat",aqua,live,()->{
             prefs.edit().putBoolean("meters",!live).apply();rail.setVisibility(live?View.GONE:View.VISIBLE);settings();
         });
         s.caption("MODELS & USAGE");
-        s.link(R.drawable.ic_memory,"Models",model.exists()?current():"Browse or import",lavender,false,this::models);
+        s.link(R.drawable.ic_memory,"Models",model().exists()?current():"Browse or import",lavender,false,this::models);
         s.link(R.drawable.ic_insights,"Usage & Quota","Requests, tokens and provider limits",aqua,false,this::usage);
         s.link(R.drawable.ic_download,"Downloads",Transfer.running?Transfer.status:"Manage model transfers",gold,false,this::downloads);
         s.caption("CONNECTIONS");
@@ -1364,7 +1386,7 @@ public class Main extends Activity {
         s.link(R.drawable.ic_tune,"Developer","Live logs and local inference",aqua,false,this::developer);
         s.caption("PRIVACY");
         s.block("Chats are saved in private app storage. Screenshots are allowed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.11.0 PREVIEW");s.show();
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.12.0 PREVIEW");s.show();
     }
     void tools(){
         if(busy)return;
@@ -1631,12 +1653,21 @@ public class Main extends Activity {
         if(busy)return;
         Sheet s=new Sheet("Models");question(s,8);s.item("View downloads",this::downloads);
         storage(s);s.caption("ACTIVE ON THIS DEVICE");
-        s.block(model.exists()?current()+"   ·   "+model.length()/1000000+" MB":"No model installed");
-        if(model.exists())deleteModelRow(s,false);
-        s.link(R.drawable.ic_memory,"Local GGUF","Import or remove a model",lavender,false,this::localModels);
-        s.caption("HUGGING FACE    /    BARTOWSKI");
-        s.block("Select a Q4_K_M model. Installation replaces your current model after verification.");
-        for(String[] entry:Catalog.ALL)s.link(R.drawable.ic_download,displayModel(entry[0]),Long.parseLong(entry[1])/1000000+" MB   ·   Q4_K_M"+(entry[0].contains("abliterated")?"   ·   Uncensored variant":""),aqua,false,()->download(entry));
+        s.block(model().exists()?current()+"   ·   "+model().length()/1000000+" MB":"No model installed");
+        if(model().exists())deleteModelRow(s,false);
+        s.link(R.drawable.ic_memory,"Import model","GGUF or Gemma 4 E2B LiteRT-LM",lavender,false,this::localModels);
+        s.block("One local model at a time. Installation replaces the current model after SHA-256 verification.");
+        java.util.Map<String,java.util.List<String[]>> sections=new java.util.TreeMap<>();
+        for(String[] e:Catalog.ALL)sections.computeIfAbsent(Catalog.group(e[0]),key->new java.util.ArrayList<>()).add(e);
+        sections.forEach((group,entries)->{
+            s.caption(group);
+            entries.sort(java.util.Comparator.comparingLong(row->Long.parseLong(row[1])));
+            for(String[] e:entries){
+                String info=size(Long.parseLong(e[1]))+"  ·  "+(Catalog.lite(e[0])?"LiteRT-LM · CPU · Text":"GGUF · Q4_K_M");
+                if(e[0].contains("abliterated"))info+=" · Uncensored variant";
+                s.link(R.drawable.ic_download,displayModel(e[0]),info,aqua,false,()->download(e));
+            }
+        });
         s.show();
     }
     void download(String[] entry){
@@ -1645,7 +1676,8 @@ public class Main extends Activity {
                 .setPositiveButton("Connections",(d,i)->choose()).setNegativeButton("Cancel",null).show();return;
         }
         if(!ready())return;
-        builder().setTitle("Install "+entry[0]+"?").setMessage("Download from Hugging Face via "+modes[mode]+". Use Downloads to pause or resume. The existing model will be replaced.")
+        String note=Catalog.lite(entry[0])?"LiteRT-LM · Text only. This 2.48 GB model needs additional RAM and cache space. Low-memory devices may close the app.\n\n":"";
+        builder().setTitle("Install "+displayModel(entry[0])+"?").setMessage(note+"Download from Hugging Face via "+modes[mode]+". Use Downloads to pause or resume. The existing model will be replaced.")
         .setNegativeButton("Cancel",null).setPositiveButton("Install",(d,i)->{
             if(!ready())return;
             for(int n=0;n<Catalog.ALL.length;n++)if(Catalog.ALL[n]==entry)startTransfer(n);
@@ -1654,10 +1686,10 @@ public class Main extends Activity {
     void localModels(){
         if(Transfer.running){notice("Pause the model download first.");return;}
         if(busy)return;
-        builder().setTitle("Local model").setMessage("One Qwen3, Qwen2.5, Gemma 3 IT or SmolLM2 Instruct GGUF (keep the family in the filename), up to 2.5 GB. Import replaces the previous copy and clears chat.")
+        builder().setTitle("Local model").setMessage("Gemma 4 E2B (exact catalog .litertlm file), or one Qwen3, Qwen2.5, Gemma 3 IT or SmolLM2 Instruct GGUF (keep the family in the filename), up to 2.5 GB. Import replaces the previous copy and clears chat.")
         .setPositiveButton("Import",(d,i)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1))
         .setNegativeButton("Cancel",null).setNeutralButton("Remove",(d,i)->{
-            if(model.exists())deleteInstalled(false);else notice("No installed model");
+            if(model().exists())deleteInstalled(false);else notice("No installed model");
         }).show();
     }
     protected void onCreate(Bundle state){
@@ -1666,7 +1698,6 @@ public class Main extends Activity {
         bold=new Typeface.Builder(getAssets(),"Manrope.ttf").setFontVariationSettings("'wght' 690").build();
         prefs=getSharedPreferences("local",MODE_PRIVATE);vault=new CredentialVault(this);initLogs();
         level=prefs.getInt("effort",1);routes=new Routes(this);
-        model=new File(getFilesDir(),"local.gguf");
         palette();loadAvatar();layout();switchTab(0);clear();
         if(Transfer.running)Transfer.pause();
         if("downloads".equals(getIntent().getAction()))downloads();
@@ -1753,7 +1784,7 @@ public class Main extends Activity {
         shownModel=current();tab=k;input.setHint(k==0&&remote!=null?"Cloud · "+remote.model:hintsShort[k]);sendIcon(false);
         int[] marks={R.drawable.ic_tune,R.drawable.ic_search,R.drawable.ic_language,R.drawable.ic_download};
         decorate(tool,marks[k],0,fg);
-        modelPick.setText(k>0?tabs[k]:remote!=null?remote.model:model.exists()?displayModel(current()):"On device");
+        modelPick.setText(k>0?tabs[k]:remote!=null?remote.model:model().exists()?displayModel(current()):"On device");
         decorate(modelPick,k==0&&remote!=null?R.drawable.ic_cloud:0,R.drawable.ic_expand_more,k>0||remote!=null?aqua:fg);
         modelPick.setOnClickListener(v->{if(tab>0)tools();else modelMenu();});
         effort.setVisibility(k==0&&remote==null&&Prompt.thinking(current())?View.VISIBLE:View.GONE);
@@ -1762,24 +1793,30 @@ public class Main extends Activity {
         if(busy)return;
         Popup p=new Popup("Choose a model",false);
         p.section("LOCAL");
-        if(model.exists()){
+        if(model().exists()){
             p.add(R.drawable.ic_settings,"Generation settings","Temperature and repeat penalty",false,this::tune);
             String pretty=displayModel(current());
-            p.add(R.drawable.ic_memory,pretty,model.length()/1000000+" MB  ·  on this device",remote==null,()->{
+            p.add(R.drawable.ic_memory,pretty,model().length()/1000000+" MB  ·  on this device",remote==null,()->{
                 remote=null;switchTab(0);notice("Local • "+pretty+" • chat kept");
             });
             p.add(R.drawable.ic_trash,"Delete model",pretty,false,()->deleteInstalled(false));
         }else p.note("No local model downloaded yet. Add one to chat fully offline.");
-        p.add(R.drawable.ic_download,"Model library","Download or import a GGUF",false,this::models);
+        p.add(R.drawable.ic_download,"Model library","Browse downloads or import a model",false,this::models);
         if(remote!=null){
             Cloud session=remote;
             p.section("CLOUD  ·  "+Cloud.names[session.kind].toUpperCase(java.util.Locale.ROOT));
             LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);
+            var grouped=Catalog.grouped(session.models);
             java.util.function.Consumer<String> fill=q->{
                 rows.removeAllViews();int shown=0;
-                for(String m:session.models){
-                    if(!q.isEmpty()&&!m.toLowerCase(java.util.Locale.ROOT).contains(q))continue;
+                String group="";
+                for(String m:grouped){
+                    if(!q.isEmpty()&&!Catalog.matches(m,q))continue;
                     if(++shown>60){TextView t=label("Filter to see more models",12,muted);rows.addView(t);break;}
+                    if(!Catalog.group(m).equals(group)){
+                        group=Catalog.group(m);
+                        rows.addView(label(group,13,lavender));
+                    }
                     rows.addView(entry(R.drawable.ic_cloud,m,session.label(m),aqua,m.equals(session.model),()->{
                         p.dismiss();selectCloud(session,m);
                     }));
@@ -1862,24 +1899,27 @@ public class Main extends Activity {
         String q=input.getText().toString().trim();if(q.isEmpty())return;
         if(tab==0){
             if(remote!=null){cloudChat(q);return;}
-            if(!model.exists()){modelMenu();return;}
+            if(!model().exists()){modelMenu();return;}
+            if(Transfer.running){notice("Pause the transfer before local chat.");return;}
             if(q.length()>6000){notice("Shorten your message.");return;}
             input.setText("");bubble("YOU",q);reply=bubblePlain("AETHER","Loading…");tokens=new ByteArrayOutputStream();
             String name=current();
             int limit=Prompt.thinking(name)?budgets[level]:0;
             int[] config=parameters(name);
             stats=new int[3];
-            String prompt=Prompt.build(name,prefs.getString("memory",""),previous,previousAnswer,q,limit);
+            String prompt=Catalog.lite(name)?"":Prompt.build(name,prefs.getString("memory",""),previous,previousAnswer,q,limit);
             int threads=threadCount();
             if(prefs.getBoolean("dev.awake",false))getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             task("On device • "+threads+(threads==1?" thread":" threads"),()->{
                 logs.localStart(name,threads);
                 inferenceStart=SystemClock.elapsedRealtime();firstToken=-1;
-                String err=generate(model.getAbsolutePath(),prompt.getBytes(StandardCharsets.UTF_8),limit,stats,
+                boolean useLite=Catalog.lite(name);
+                if(!useLite)lite.release();
+                String err=useLite?lite.reply(this,q,config,threads):generate(model().getAbsolutePath(),prompt.getBytes(StandardCharsets.UTF_8),limit,stats,
                     config[0]/100f,config[1]/100f,config[2],config[3]/100f,config[4],threads);
-                if(!stop&&err!=null&&err.startsWith("Context full")&&!previousAnswer.isEmpty()){
+                if(!useLite&&!stop&&err!=null&&err.startsWith("Context full")&&!previousAnswer.isEmpty()){
                     String shorter=Prompt.build(name,prefs.getString("memory",""),"","",q,limit);
-                    err=generate(model.getAbsolutePath(),shorter.getBytes(StandardCharsets.UTF_8),limit,stats,
+                    err=generate(model().getAbsolutePath(),shorter.getBytes(StandardCharsets.UTF_8),limit,stats,
                         config[0]/100f,config[1]/100f,config[2],config[3]/100f,config[4],threads);
                 }
                 long elapsed=SystemClock.elapsedRealtime()-inferenceStart;
@@ -1891,11 +1931,13 @@ public class Main extends Activity {
                 else logs.record(Event.DONE,elapsed,stats[0],stats[2],stats[1]);
                 String timing=prefs.getBoolean("dev.timing",false)&&firstToken>=0?
                     "\nFirst token "+firstToken+" ms   ·   Total "+elapsed+" ms":"";
+                if(stats[1]>0&&elapsed>0)timing+=String.format(java.util.Locale.ROOT,"   ·   %.1f tok/s",1000d*stats[1]/elapsed);
                 account(name,stats);
                 String answer=tokens.toString("UTF-8");
                 String visible=answer.isEmpty()?(err==null?"No output":err):answer;
                 runOnUiThread(()->setLast(visible));
                 if(!stop&&err==null){previous=q;previousAnswer=answer;}
+                if(useLite&&err==null&&stats[1]==0)return "LiteRT-LM · "+elapsed+" ms";
                 return err==null?stats[0]+" in   ·   "+stats[2]+" thinking   ·   "+stats[1]+" out"+timing:err;
             });return;
         }
@@ -1942,24 +1984,38 @@ public class Main extends Activity {
         if(id>=21&&id<=23){documentResult(id,uri);return;}
         if(id==1&&Transfer.running){notice("Pause the model transfer first.");return;}
         if(id==1)task("Importing…",()->{
+            lite.release();
             File tmp=new File(getFilesDir(),"import.part");
+            boolean isLite;
             try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){
                 DataInputStream s=new DataInputStream(in);
-                if(s.readInt()!=0x47475546)throw new IOException("Not a GGUF file");
-                out.write(new byte[]{71,71,85,70});
-                byte[] buf=new byte[262144];long size=4;
+                byte[] header=new byte[8];s.readFully(header);
+                String magic=new String(header,StandardCharsets.US_ASCII);
+                isLite=magic.equals("LITERTLM");
+                if(!isLite&&!magic.startsWith("GGUF"))throw new IOException("Choose a GGUF or Gemma 4 E2B LiteRT-LM file");
+                out.write(header);
+                byte[] buf=new byte[262144];long size=8;
                 for(int n;(n=s.read(buf))!=-1;){
                     if(stop||(size+=n)>2500000000L)throw new IOException("Model exceeds 2.5 GB");
                     out.write(buf,0,n);
                 }
                 if(size<1024)throw new IOException("Incomplete model");
             }catch(Exception ex){tmp.delete();throw ex;}
-            if(stop||!tmp.renameTo(model)){tmp.delete();throw new IOException("Could not install model");}
+            if(stop){tmp.delete();return "Stopped";}
             String name="Imported Qwen3";
             try(var cursor=getContentResolver().query(uri,new String[]{"_display_name"},null,null,null)){
                 if(cursor!=null&&cursor.moveToFirst()&&cursor.getString(0)!=null)name=cursor.getString(0);
             }catch(Exception ignored){}
-            prefs.edit().putString("model",name).apply();
+            try{
+                if(isLite){
+                    String[] entry=Catalog.gemma4();
+                    if(tmp.length()!=Long.parseLong(entry[1]))throw new IOException("Use the Gemma 4 E2B file from Models");
+                    Web.verifyFile(tmp,entry,()->stop);
+                    name=entry[0];
+                }else if(Catalog.lite(name))name="Imported GGUF";
+                if(!stop)Transfer.install(this,tmp,name);
+                else return "Stopped";
+            }finally{if(tmp.exists())tmp.delete();}
             logs.record(Event.IMPORT);return "Imported";
         });
         if(id==2&&ready()&&!pending.isEmpty()){
@@ -2014,5 +2070,6 @@ public class Main extends Activity {
             return "Profile photo saved on this device";
         });
     }
-    protected void onDestroy(){if(mode==2)Transfer.pause();telemetry.shutdownNow();routes.close();stop=true;Web w=web;if(w!=null)w.cancel();worker.shutdown();super.onDestroy();}
+    protected void onStop(){worker.execute(lite::release);super.onStop();}
+    protected void onDestroy(){if(mode==2)Transfer.pause();telemetry.shutdownNow();routes.close();stop=true;Web w=web;if(w!=null)w.cancel();worker.execute(lite::release);worker.shutdown();super.onDestroy();}
 }

@@ -1,3 +1,15 @@
+## Aether 0.12.0 Preview · Android 12+ · ARM64
+
+[Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.12.0-preview/dist/Aether-0.12.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.12.0-preview/dist/Aether-0.12.0-preview.apk.sha256)
+
+Install over Preview 0.11.0. Model weights are separate from the APK.
+
+- Open **Models → Google · Gemma → Gemma 4 E2B** for local text chat with LiteRT-LM 0.20.0. Download or import the [pinned 2.48 GB file](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm). It replaces the current model after verification. Allow extra storage and RAM. The CPU runtime shares 4,096 tokens between input, history and output.
+- Browse 13 local models, including Qwen2.5 1.5B Instruct, Qwen2.5 Coder 0.5B Instruct and SmolLM2 1.7B Instruct. The local library and cloud selectors group recognized families.
+- Tap **Threads** beside App CPU to set the thread count for the next local reply. Compare end-to-end tokens per second across settings. GPU readings remain in CPU & storage.
+
+Host tests cover LiteRT configuration, model grouping, downloads, cloud connections and offline tools. ARM64 device checks for inference, stopping, imports, model removal, networking, memory use and speed are pending.
+
 ## Aether 0.11.0 Preview · Android 12+ · ARM64
 
 [Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.11.0-preview/dist/Aether-0.11.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.11.0-preview/dist/Aether-0.11.0-preview.apk.sha256)

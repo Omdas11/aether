@@ -1,8 +1,8 @@
-# Aether • Android 0.11.0 preview
+# Aether • Android 0.12.0 preview
 
-[Download Preview 0.11.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.11.0-preview/dist/Aether-0.11.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
+[Download Preview 0.12.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.12.0-preview/dist/Aether-0.12.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
-Android 12 or newer. Aether starts offline. It runs Qwen3, Qwen2.5, Gemma 3 IT and SmolLM2 Instruct locally, with no account and no bundled model.
+Android 12 or newer. Aether starts offline. It runs Qwen3, Qwen2.5, Gemma 4 E2B, Gemma 3 IT and SmolLM2 Instruct locally, with no account and no bundled model.
 
 ## Offline tools
 
@@ -22,7 +22,7 @@ Open **Developer → Live logs** from the drawer or Settings. Filter by App, Mod
 
 Events include app state, transfer outcomes, local inference times and token counts, cloud provider names and HTTP status codes. Imported filenames, remote model IDs, prompts, replies, URLs, credentials and raw errors are excluded. Aether does not upload logs or include them in chat backups.
 
-Developer settings let you select up to eight CPU threads within the device's available core count, show timing in chat, keep the screen awake during local generation and record detailed progress. Thread changes apply to the next reply.
+Developer settings let you select the number of local inference threads up to the available core count, show timing in chat, keep the screen awake during local generation and record detailed progress. Thread changes apply to the next reply.
 
 Tap or hold a finished message to reveal the Copy icon and, for replies, Share. The selection icon opens a separate view for copying part of a message. Tap a code block for a code-only copy action. Share opens the Android chooser for the selected response, preserving the original Markdown.
 
@@ -41,7 +41,7 @@ Tap the menu in the upper left for New chat, your saved chats (tap to open, •�
 ## Get started
 
 1. Tap Offline to choose HTTPS or built-in Tor. Wait for Tor to establish a circuit before requesting a download. HTTPS uses Android’s active network.
-2. Open Models. Pick a verified Q4_K_M download from Hugging Face or import one trusted single-file GGUF under 2.5 GB. Keep the family name in imported filenames for prompt selection. Unknown filenames default to Qwen3. The catalog includes two abliterated Qwen3 variants with reduced refusal behavior. Allow notifications to see progress. Downloads require enough space for the old and new models until verification completes. Open Downloads to check available space and app size, pause or resume a transfer, delete a partial file or remove the installed model while keeping chats. A server that ignores a Range request restarts from zero.
+2. Open Models. Pick a verified LiteRT-LM or Q4_K_M download from Hugging Face or import one trusted single-file GGUF under 2.5 GB. Keep the family name in imported filenames for prompt selection. Unknown filenames default to Qwen3. The catalog includes two abliterated Qwen3 variants with reduced refusal behavior. Allow notifications to see progress. Downloads require enough space for the old and new models until verification completes. Open Downloads to check available space and app size, pause or resume a transfer, delete a partial file or remove the installed model while keeping chats. A server that ignores a Range request restarts from zero.
 3. Tap the model pill in the composer to switch between the downloaded local model and connected cloud models without losing the open chat. Choose a thinking limit beside it. Off skips Qwen3 thinking. Low, Medium, High, XHigh and Max allow up to 64, 128, 256, 512 and 1,024 thinking tokens. The model can stop early. These are local budgets, independent of any cloud reasoning service. Open Generation settings in the model menu or Settings to adjust temperature, repeat penalty, top K, top P and reply length. Replies run until the model stops or you tap Stop unless you set a custom token limit. The old 512-token maximum migrates to automatic length. Other saved limits are preserved. Long replies use a rolling context on compatible models, so earlier generated details may be lost. Settings are saved per local model. The repeat penalty defaults to 1.10 over the latest 128 tokens, including prompt context. Aether includes one prior exchange when it fits the prompt window.
 4. Menu → Usage & Quota shows requests and input, thinking and output tokens by provider and by model, next to known free-tier quotas and the last remaining-quota headers a provider reported. Input includes formatting and previous context. Partial runs count after prompt processing. Model names and counts persist locally until reset. New chat saves the old conversation; saved chats sit in the left menu, one tap to open, ••• to rename, pin, delete or export.
 5. Tap the device strip or open Profile → CPU & storage for a five-minute graph and session peak. Samples stay in memory while the activity exists. Storage shows available space, total app size including data, and the installed model size. Live readings include battery level, battery temperature where available, free RAM and process CPU averaged over available cores. GPU utilization requires readable Qualcomm KGSL counters. Aether performs inference on CPU.
@@ -52,6 +52,16 @@ Tap the menu in the upper left for New chat, your saved chats (tap to open, •�
 Tap the power icon to block new Aether requests, cancel active network calls, pause model transfers and disconnect cloud sessions. Tap again to restore the last route, then select a saved connection to reconnect. Cold starts are offline. This is an app control, not an OS firewall. It cannot stop traffic already sent, remote sessions already running, the system VPN or other apps.
 
 Profile → Backup & memory manages a local-only instruction and plain JSON exports. Store backups in a private local folder. Restore merges matching IDs and counters, with a 32 MB import limit. Backups exclude model files, the profile photo and API settings. Text typed into chats or memory will still be included. Chat history uses private app storage, without separate app-level encryption. Uninstalling clears local data. Conversations discarded in older releases cannot be recovered.
+
+## Gemma 4 and CPU tuning
+
+Open **Models → Google · Gemma → Gemma 4 E2B**. Aether downloads the [2.48 GB LiteRT-LM file](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm) separately. You can also import that exact file offline. Aether checks the SHA-256 hash before replacing your one installed model. Allow additional storage for the runtime cache and keep other apps closed if RAM is low.
+
+Gemma 4 uses [LiteRT-LM 0.20.0](https://developer.android.com/agents/skills/device-ai/litert/litert-lm/skill) for CPU text chat. It shares 4,096 tokens across saved instructions, one previous exchange, your prompt and the reply. Try a new chat if the history is too long. Aether reuses the loaded engine while the app is foregrounded and creates a fresh conversation for each request. Existing GGUF models continue to use llama.cpp.
+
+Tap **Threads** on the live device strip or open Developer settings. Four is the default on devices with at least four available cores. The next local reply uses your selection. The GPU reading is available under CPU & storage. CPU usage averages all cores, so four busy threads can show about 50% on an eight-core device. Android scheduling, memory bandwidth and heat can all affect throughput. Compare a second run of the same prompt after warm-up. The displayed tokens per second include loading and prompt processing.
+
+The local library and cloud pickers group recognized model IDs by family. Search accepts names like Google or Alibaba. Family labels describe the model lineage. The selected provider handles billing and access.
 
 ## Connect a cloud service
 
@@ -83,6 +93,6 @@ In Connections, use the Tor exit test to make an explicit request to check.torpr
 
 ## Development
 
-Linux x86_64 with JDK 17, ANDROID_HOME, platform 35, build tools 35.0.0, NDK 27.2.12479018, CMake 3.31, make, curl, unzip and zip. Run bash build.sh from a clean checkout. The manual Actions build creates a fresh test key. Never commit keys or GGUF files. Packages built with different keys cannot update one another in place.
+Linux x86_64 with JDK 25, ANDROID_HOME, platform 35, build tools 35.0.0, NDK 27.2.12479018, CMake 3.31, make, curl, unzip and zip. Run bash build.sh from a clean checkout. The manual Actions build creates a fresh test key. Never commit keys or model files. Packages built with different keys cannot update one another in place.
 
 Native Android views, llama.cpp b6500 and Guardian Project tor-android 0.4.9.18.1. Dependencies are checked against pinned hashes. Physical device QA and security review remain pending. See assets for third-party notices.

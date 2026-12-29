@@ -54,6 +54,58 @@ final class Catalog {
         "396704704",
         "cacbf2f07c675bee319a210a22244ad4a8ba86f79daf67b7ede1da14ce8e6b99",
         "https://huggingface.co/bartowski/mlabonne_Qwen3-0.6B-abliterated-GGUF/resolve/685569d296a76f8189c3e88151ff36af1b65145e/mlabonne_Qwen3-0.6B-abliterated-Q4_K_M.gguf"
+    },
+    {
+        "Qwen2.5-1.5B-Instruct",
+        "986048768",
+        "1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370",
+        "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/9eadc66189c7641e1ddd226b8267a9119b2ce2d4/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+    },
+    {
+        "Qwen2.5-Coder-0.5B-Instruct",
+        "397808288",
+        "0128e77564e43d40682f82d7ebe8a9abdf0c24c8f55fa85629f8cc156b1b6560",
+        "https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/69a2c192eed24297fb09a34d8ba948b8624cc3e2/Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf"
+    },
+    {
+        "SmolLM2-1.7B-Instruct",
+        "1055609824",
+        "77665ea4815999596525c636fbeb56ba8b080b46ae85efef4f0d986a139834d7",
+        "https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/1f03464768bfcc0319fc50da8ff5fb20b6417ba2/SmolLM2-1.7B-Instruct-Q4_K_M.gguf"
+    },
+    {
+        "gemma-4-E2B-it",
+        "2481831936",
+        "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+        "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
     }
-};
+ };
+ static boolean lite(String name){return name.equals("gemma-4-E2B-it");}
+ static String[] gemma4(){
+    for(String[] row:ALL)if(lite(row[0]))return row;
+    throw new IllegalStateException("Missing Gemma 4 catalog entry");
+ }
+ static String group(String id){
+    String m=id.toLowerCase(java.util.Locale.ROOT);
+    if(m.contains("gemma"))return "Google · Gemma";
+    if(m.contains("gemini"))return "Google · Gemini";
+    if(m.contains("qwen"))return "Alibaba · Qwen";
+    if(m.contains("smollm"))return "Hugging Face · SmolLM";
+    if(m.contains("deepseek"))return "DeepSeek";
+    if(m.contains("llama"))return "Meta · Llama";
+    if(m.contains("claude"))return "Anthropic · Claude";
+    if(m.contains("mistral")||m.contains("mixtral"))return "Mistral AI";
+    if(m.contains("gpt")||m.startsWith("openai/"))return "OpenAI";
+    if(m.contains("glm"))return "Z.ai · GLM";
+    if(m.contains("grok"))return "xAI · Grok";
+    return "Other models";
+ }
+ static java.util.List<String> grouped(java.util.List<String> ids){
+    java.util.List<String> sorted=new java.util.ArrayList<>(ids);
+    sorted.sort(java.util.Comparator.comparing(Catalog::group));
+    return sorted;
+ }
+ static boolean matches(String id,String query){
+    return (group(id)+" "+id).toLowerCase(java.util.Locale.ROOT).contains(query);
+ }
 }

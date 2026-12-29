@@ -11,6 +11,18 @@ public class Transfer extends Service {
     static volatile String status="";
     static final String CHANNEL="models";
     static File part(Context c,int i){return new File(c.getFilesDir(),"model-"+Catalog.ALL[i][2]+".part");}
+    static File installed(Context c,boolean lite){
+        return new File(c.getFilesDir(),lite?"local.litertlm":"local.gguf");
+    }
+    static void install(Context c,File tmp,String name)throws IOException{
+        boolean lite=Catalog.lite(name);
+        File target=installed(c,lite);
+        if(!tmp.renameTo(target))throw new IOException("Cannot install model");
+        c.getSharedPreferences("local",0).edit().putString("model",name)
+            .putLong("installed",System.currentTimeMillis()).commit();
+        File other=installed(c,!lite);
+        if(other.exists()&&!other.delete())throw new IOException("Installed, but could not remove the previous file");
+    }
     static void pause(){
         Web client=active;
         if(client!=null){client.cancel();status="Paused";}
@@ -50,8 +62,7 @@ public class Transfer extends Service {
                     nm.notify(41,notification(status,n,true));
                 });
                 if(job.stopped)throw new IOException("Paused");
-                if(!file.renameTo(new File(getFilesDir(),"local.gguf")))throw new IOException("Cannot install model");
-                getSharedPreferences("local",0).edit().putString("model",entry[0]).putLong("installed",System.currentTimeMillis()).apply();
+                install(this,file,entry[0]);
                 Main.logs.record(Diagnostics.Event.INSTALLED);end="Model installed";
             }catch(Exception e){Main.logs.record(job.stopped?Diagnostics.Event.INTERRUPTED:Diagnostics.Event.DOWNLOAD_ERROR);end=job.stopped?"Paused":e instanceof IOException&&e.getMessage()!=null?e.getMessage():"Transfer interrupted";}
             String msg=end;

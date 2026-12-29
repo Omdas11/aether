@@ -6,6 +6,7 @@ export JAR=${JAR:-$ANDROID_HOME/platforms/android-35/android.jar}
 export PATH=$JAVA_HOME/bin:$BT:$PATH
 export LLAMA_DIR=$PWD/build/llama.cpp-b6500
 bash deps.sh
+bash lite.sh
 bash tor.sh
 curl -fsSL https://github.com/ggml-org/llama.cpp/archive/refs/tags/b6500.tar.gz -o build/ll.tgz
 echo 'f2a188b194f25178460eecda7a7619b34d0b53421588faa2e6f0287a96674f28  build/ll.tgz'|sha256sum -c -
@@ -36,3 +37,5 @@ javac -encoding UTF-8 -cp 'build/deps/*:build/classes' -d build/tests test/Offli
 java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.OfflineCheck
 javac -cp 'build/deps/*:build/classes:build/test-json.jar' -d build/tests test/CredentialCheck.java
 java -cp 'build/deps/*:build/tests:build/classes:build/test-json.jar' dev.odstudios.aether.CredentialCheck
+javac -cp 'build/deps/*:build/classes' -d build/tests test/LiteCheck.java
+java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.LiteCheck

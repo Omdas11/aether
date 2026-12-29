@@ -27,7 +27,7 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
         int n=llama_tokenize(vocab,text.data(),text.size(),tokens.data(),2048,false,true);
         if(n<=0||n>1792) throw std::runtime_error("Context full. Clear the chat or shorten your message.");
         auto p=llama_context_default_params();
-        p.n_ctx=1792+budget+32+(maxReply>0?std::min(1024,(int)maxReply):1024); p.n_batch=256; p.n_threads=p.n_threads_batch=std::max(1,std::min(8,(int)threads));
+        p.n_ctx=1792+budget+32+(maxReply>0?std::min(1024,(int)maxReply):1024); p.n_batch=256; p.n_threads=p.n_threads_batch=std::max(1,(int)threads);
         std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(raw,p),llama_free);
         if(!ctx) throw std::runtime_error("Insufficient memory. Try a smaller model.");
         std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(llama_sampler_chain_default_params()),llama_sampler_free);

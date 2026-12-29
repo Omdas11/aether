@@ -10,7 +10,7 @@ public class LocalCheck {
             String text=Prompt.build(row[0],"","","","Hi",0);
             check(text.contains("/no_think")==row[0].contains("Qwen3"));
             check(text.startsWith("<bos>")==row[0].contains("gemma"));
-            check(row[3].matches(".*/resolve/[0-9a-f]{40}/.*gguf"));
+            check(row[3].matches(".*/resolve/[0-9a-f]{40}/.*\\.(gguf|litertlm)"));
         }
         CpuHistory cpu=new CpuHistory();
         cpu.add(0,89);cpu.add(1500,31);cpu.add(301000,12);
