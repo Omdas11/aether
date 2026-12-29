@@ -1,13 +1,13 @@
-# Aether 0.2.0 alpha
+# Aether 0.3.0 alpha
 
 Android 12+ • ARM64 • Test build
 
-- Updated home, model library, connection settings and profile.
-- Per-model runs and token counters, battery, app CPU, memory and supported GPU counters.
-- Three verified Hugging Face downloads. Start with Qwen3 0.6B on a low-memory phone.
-- Qwen3 thinking budgets from Off to Max.
-- Built-in Tor for app web tools and model transfers. Tailscale controls use its Android app.
+- Screenshots and screen sharing are enabled. Hide sensitive messages before sharing.
+- Tap the initials or the live meter strip to open Profile. Choose Nebula, Forest, Porcelain or AMOLED and edit your local display name.
+- Live meters show battery, temperature, app CPU, GPU where available and free RAM. A dash means the device does not provide the reading.
+- Tap the network label for Tor progress, restart, stop and a user-initiated Tor Project exit check.
+- Tailscale controls require the installed app. Aether checks Android VPN status and offers to open Tailscale for setup or confirmation when the provider is unclear. Connecting Tailscale alone does not change Aether's offline mode.
 
-Select Offline → HTTPS or Tor before downloading a model. No weights included. Physical device and network leak testing remain pending. Direct HTTPS may use the ordinary network if a system VPN disconnects.
+No model weights included. Mobile UI and live network behavior still need physical-device testing.
 
-SHA-256   bdda4b23fbfbeddb20b272eee1aa1fa3940d44d647754b77c8f7b8091406a58c
+SHA-256   54ef4168359ae41f26f77ef7682e8c187f881b87dc0305eac6969c68e570aa08

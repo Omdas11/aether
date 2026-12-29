@@ -14,3 +14,5 @@ bash native.sh
 bash pack.sh
 javac -cp 'build/deps/*:build/classes' -d build/tests test/Check.java
 java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.Check
+javac -cp 'build/deps/*:build/classes' -d build/tests test/ProxyCheck.java
+java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.ProxyCheck

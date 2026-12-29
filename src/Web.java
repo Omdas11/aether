@@ -17,7 +17,7 @@ final class Web {
         if(mode!=1 && mode!=2)throw new IllegalStateException("Choose HTTPS or proxy first.");
         Proxy route=mode==2?new Proxy(Proxy.Type.SOCKS,new InetSocketAddress("127.0.0.1",port)):Proxy.NO_PROXY;
         client=new OkHttpClient.Builder().proxy(route).followRedirects(false)
-            .retryOnConnectionFailure(false).readTimeout(35,TimeUnit.SECONDS).build();
+            .connectTimeout(mode==2?45:12,TimeUnit.SECONDS).retryOnConnectionFailure(false).readTimeout(35,TimeUnit.SECONDS).build();
     }
     void cancel(){stopped=true; Call c=active;if(c!=null)c.cancel();}
     static HttpUrl check(String s) throws IOException {

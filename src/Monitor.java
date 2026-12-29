@@ -16,7 +16,7 @@ final class Monitor {
         }catch(Exception ignored){}
         return "Unavailable";
     }
-    String read(Context c){
+    String[] read(Context c){
         long now=SystemClock.elapsedRealtime(),used=android.os.Process.getElapsedCpuTime();
         int cores=Runtime.getRuntime().availableProcessors();
         String pct=now-wall<200?"Sampling…":Math.min(100,Math.round(100d*(used-cpu)/((now-wall)*cores)))+"%";
@@ -24,10 +24,11 @@ final class Monitor {
         var info=new ActivityManager.MemoryInfo();
         c.getSystemService(ActivityManager.class).getMemoryInfo(info);
         var battery=c.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        String power=c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)+"%";
+        int level=c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        String power=level>=0&&level<=100?level+"%":"—",heat="—";
         if(battery!=null&&battery.hasExtra(BatteryManager.EXTRA_TEMPERATURE))
-            power+="   ·   "+battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0)/10f+" °C";
-        return "Battery      "+power+"\nApp CPU    "+pct+"  /  "+cores+" cores\nDevice GPU    "+gpu()
-            +String.format(Locale.US,"\nFree RAM    %.1f / %.1f GB",info.availMem/1e9,info.totalMem/1e9);
+            heat=battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0)/10f+"°C";
+        return new String[]{power,heat,pct.replace("Sampling…","—"),gpu().replace("Unavailable","—"),
+            String.format(Locale.US,"%.1f GB",info.availMem/1e9)};
     }
 }
