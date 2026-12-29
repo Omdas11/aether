@@ -1,14 +1,12 @@
-# Aether 0.5.0 alpha
+# Aether 0.6.0 alpha
 
-Android 12+ • ARM64 • Test build
+Android 12+ • ARM64 • Same signing certificate as 0.5.0. Install over the existing app to keep local data.
 
-- Centered home shortcuts, animated panels and a device-based default profile name.
-- Persistent local chat history with pin, delete and Markdown export. Plain JSON backup and restore for usage, chats and local memory.
-- Model Downloads page with notifications, pause, resumable transfers and checksum verification.
-- Help topics and provider setup forms with feedback. Gemini, Groq and compatible APIs now support model discovery. Remaining quota depends on response headers.
-- Persistent default search provider and optional Gemini Search grounding. Cloud requests can incur provider charges.
-- Power button for app-level isolation. Restoring a route does not automatically send requests with old credentials.
+- Choose Light, Dark or System and try the new Mint Light theme.
+- Access chat history in the drawer, switch models and add a local profile photo.
+- Read Markdown, code blocks, tables and Unicode math offline.
+- Explore new cloud presets and the Usage & Quota screen. Provider limits and costs vary.
 
-Use a private folder for unencrypted backups. Existing cloud servers and user credentials are required for live provider testing. No model or keys are included.
+All six host tests passed. Physical Android and live provider testing are pending. No keys or models are bundled.
 
-SHA-256   b4b19938b1123898eceb4f0c036bb85bbccdcb884d9f0660865bba306f71b55e
+SHA-256 `eded556835ab774ab1003d43d2690799ea481f55d7859a9d43603fe318d20154`

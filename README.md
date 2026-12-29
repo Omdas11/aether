@@ -1,6 +1,6 @@
 # Aether • Android 0.6.0 alpha
 
-[Install the latest published ARM64 test APK (0.5.0)](https://github.com/Omdas11/aether/releases/download/v0.5.0-alpha/Aether-0.5.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
+[Install the latest published ARM64 test APK (0.6.0)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
 Android 12 or newer. Aether starts offline. It runs Qwen3 locally, with no account and no bundled model.
 
