@@ -61,6 +61,10 @@ public class TorCheck {
             reject(()->response(ok+"\r\n"+h,"x"));
         reject(()->response(ok,"a".repeat(1000001)));
         check(new String(response(ok+"\r\nTransfer-Encoding: chunked","2\r\nOK\r\n0\r\n\r\n"),UTF_8).equals("OK"));
+        BrowserPage view=new BrowserPage();
+        TorText.clean("<h1 onclick='bad'>Title</h1><script>bad</script><img src='bad'><a href='/go'>Next</a><form>bad</form>".getBytes(UTF_8),8000,doc->view.render(doc,x->x));
+        check(view.html.contains("<h1>Title</h1>")&&!view.html.contains("bad")&&!view.html.contains("onclick"));
+        check(view.targets.equals(List.of("/go"))&&view.html.contains(BrowserPage.BASE+"0"));
         TorInference privateTurn=new TorInference();
         check(privateTurn.piece("transient".getBytes(UTF_8)));
         privateTurn.clear();

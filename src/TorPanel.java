@@ -205,6 +205,14 @@ final class TorPanel {
         final ArrayList<String> history=new ArrayList<>();
         int index=-1;
         final LinearLayout links=app.line();
+        final LinearLayout viewport=app.line();
+        ChromiumView web;
+        boolean reading;
+        final Button layout;
+        void closePage(){
+            if(web!=null){web.dispose();web=null;}
+            reading=false;
+        }
         final Button older,newer,reload;
         final EditText url,question;
         final TextView status,page,part;
@@ -228,7 +236,9 @@ final class TorPanel {
             fetch=app.button("Go",this::read);app.ripple(fetch,app.tint,20);app.flex(controls,fetch);
             app.flex(controls,app.button("Privacy",()->{clear();settings();}));
             app.flex(controls,app.button("Clear",()->{clear();app.notice("Private session cleared");}));
-            status=window.block("Text only · No cookies or scripts. Closing clears this session. Questions use only the displayed passage.");
+            status=window.block("Chromium · Private browsing through Tor. Scripts and remote resources blocked.");
+            layout=action(window,"Reader & local AI",()->{reading=!reading;show(offset);});
+            window.add(viewport);
             part=app.label("",13,app.aqua);window.add(part);
             page=window.block("");
             LinearLayout nav=app.line();window.add(nav);
@@ -251,7 +261,7 @@ final class TorPanel {
         boolean live(){return session==this&&window.isShowing();}
         void wipe(){
             if(fetcher!=null)fetcher.cancel();
-            history.clear();links.removeAllViews();
+            closePage();history.clear();links.removeAllViews();
             if(turn!=null)turn.clear();
             turn=null;text="";offset=0;
             url.setText("");question.setText("");page.setText("");status.setText("");
@@ -274,7 +284,7 @@ final class TorPanel {
             catch(IllegalArgumentException e){status.setText("Use public HTTPS or an approved v3 onion address.");return;}
             TorFetcher job=new TorFetcher();fetcher=job;
             Set<String> targets=new LinkedHashSet<>();
-            url.setText(value);text="";page.setText("");question.setText("");
+            closePage();url.setText(value);text="";page.setText("");question.setText("");
             replies.removeAllViews();links.removeAllViews();show(0);
             status.setText("Loading through Tor…");
             app.worker.execute(()->{
@@ -294,6 +304,11 @@ final class TorPanel {
                         index=history.size()-1;
                     }else index=pos;
                     text=loaded;
+                    try{
+                        web=new ChromiumView(app,job.page,dest->{if(live()&&turn==null)navigate(dest,-1);});
+                        viewport.addView(web,-1,Math.max(app.dp(360),app.getResources().getDisplayMetrics().heightPixels-app.dp(330)));
+                    }catch(RuntimeException|LinkageError failure){closePage();}
+                    ((View)window.list.getParent()).scrollTo(0,0);
                     status.setText("Viewing "+java.net.URI.create(value).getHost()+" · "+(app.model().exists()?"Local AI":"Reading only"));
                     if(!targets.isEmpty())links.addView(app.label("PAGE LINKS · THROUGH TOR",12,app.aqua));
                     for(String target:targets){
@@ -313,7 +328,13 @@ final class TorPanel {
         void show(int start){
             controls();offset=start;
             boolean loaded=!text.isEmpty();
-            for(View v:new View[]{part,page,back,next,question,ask})v.setVisibility(loaded?View.VISIBLE:View.GONE);
+            boolean visual=loaded&&web!=null&&!reading;
+            viewport.setVisibility(visual?View.VISIBLE:View.GONE);
+            layout.setVisibility(loaded&&web!=null?View.VISIBLE:View.GONE);
+            layout.setText(visual?"Reader & local AI":"Return to Chromium");
+            layout.setEnabled(turn==null);
+            loaded=loaded&&!visual;
+            for(View v:new View[]{part,page,back,next,question,ask,replies,links})v.setVisibility(loaded?View.VISIBLE:View.GONE);
             if(!loaded)return;
             part.setText("Passage "+(start/SIZE+1)+" of "+((text.length()+SIZE-1)/SIZE)+" · Untrusted text");
             page.setText(text.substring(boundary(start),boundary(start+SIZE)));

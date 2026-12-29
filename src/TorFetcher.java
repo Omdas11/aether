@@ -70,17 +70,19 @@ final class TorFetcher {
         URI uri=target(url,allowed);
         return exchange(port(proxy),uri,limit,null);
     }
+    final BrowserPage page=new BrowserPage();
     String browse(String proxy,Set<String> allowed,String url,int limit,Set<String> links)throws IOException{
         URI uri=browserTarget(url,allowed);
-        return exchange(port(proxy),uri,limit,href->{
-            if(links.size()>=24||href.length()>2048||href.startsWith("#")||href.isEmpty())return;
+        return exchange(port(proxy),uri,limit,doc->page.render(doc,href->{
+            if(href.length()>2048||href.startsWith("#")||href.isEmpty())return null;
             try{
                 String dest=uri.resolve(href).toASCIIString().split("#",2)[0];
-                links.add(browserTarget(dest,allowed).toASCIIString());
-            }catch(IllegalArgumentException ignored){}
-        });
+                String checked=browserTarget(dest,allowed).toASCIIString();
+                if(links.size()<24)links.add(checked);return checked;
+            }catch(IllegalArgumentException ignored){return null;}
+        }));
     }
-    private String exchange(int port,URI uri,int limit,java.util.function.Consumer<String> links)throws IOException{
+    private String exchange(int port,URI uri,int limit,java.util.function.Consumer<org.jsoup.nodes.Document> links)throws IOException{
         Timer timer=new Timer(true);
         timer.schedule(new TimerTask(){public void run(){cancel();}},timeout);
         byte[] body=null;

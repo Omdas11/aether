@@ -31,7 +31,7 @@ final class TorText {
     static String clean(byte[] raw,int limit)throws IOException{
         return clean(raw,limit,null);
     }
-    static String clean(byte[] raw,int limit,java.util.function.Consumer<String> links)throws IOException{
+    static String clean(byte[] raw,int limit,java.util.function.Consumer<Document> links)throws IOException{
         if(raw.length>TorFetcher.MAX_BYTES||limit<1||limit>32000)throw new IOException("Too large");
         String source=StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(raw)).toString();
         if(source.trim().startsWith("%PDF-")
@@ -51,7 +51,7 @@ final class TorText {
                 return FilterResult.CONTINUE;
             }
         });
-        if(links!=null)for(Element a:doc.select("a[href]"))if(a.hasText())links.accept(a.attr("href").trim());
+        if(links!=null)links.accept(doc);
         String text=Normalizer.normalize(doc.text(),Normalizer.Form.NFKC)
             .replaceAll("[\\p{Cf}\\p{Cc}&&[^\\s]]","").replaceAll("\\s+"," ");
         // Decode entities only once. Drop encoded markup, never interpret it again.

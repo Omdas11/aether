@@ -1,3 +1,15 @@
+## Aether 0.14.0 Preview · Android 12+ · ARM64
+
+[Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.14.0-preview/dist/Aether-0.14.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.14.0-preview/dist/Aether-0.14.0-preview.apk.sha256)
+
+Install over Preview 0.13.1. Open the chat sliders → Private Tor browser.
+
+- Android System WebView now renders formatted pages using Chromium. Scroll, zoom and follow inline links through built-in Tor or Orbot.
+- Switch to Reader & local AI to ask questions about sanitized passages. Only plain text goes to the local model.
+- Aether rebuilds page structure and blocks Chromium network loads. Scripts, original site styles, remote images, forms, redirects and downloads remain disabled. Some sites will be incomplete. This preview cannot guarantee zero traces or provide the full protections of Tor Browser.
+
+Host tests cover HTML reconstruction, active content removal, route validation and mock SOCKS5 requests. Physical Android WebView rendering and live Tor connections remain untested.
+
 ## Aether 0.13.1 Preview · Android 12+ · ARM64
 
 [Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.13.1-preview/dist/Aether-0.13.1-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.13.1-preview/dist/Aether-0.13.1-preview.apk.sha256)
