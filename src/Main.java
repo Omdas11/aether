@@ -1245,7 +1245,7 @@ public class Main extends Activity {
     void drawer(){
         if(!busy)saveChat();
         Popup p=new Popup("Aether",true);
-        p.note("Preview 0.14.1");
+        p.note("Preview 0.15.0");
         p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
         p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
         p.section("CHATS");
@@ -1345,7 +1345,7 @@ public class Main extends Activity {
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
         s.caption("RUNTIME");
-        s.block("Aether 0.14.1 Preview  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.15.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1434,7 +1434,7 @@ public class Main extends Activity {
             prefs.edit().putBoolean("secureScreen",on).apply();protect(getWindow());protect(s.getWindow());
         });s.add(privacy);
         s.block("Regular chats are saved on this device. The private Tor reader blocks screenshots and clears its session when closed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.14.1 PREVIEW");s.show();
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.15.0 PREVIEW");s.show();
     }
     void tools(){
         if(busy)return;
@@ -1444,6 +1444,7 @@ public class Main extends Activity {
         for(int i=0;i<4;i++){int k=i;
             p.add(icons[i],new String[]{"Chat","Search the web","Read a page","Download"}[i],notes[i],tab==i,()->{switchTab(k);if(k>0&&mode==0)choose();else input.requestFocus();});
         }
+        p.add(R.drawable.ic_public,"HTTPS browser","Direct · Ad and tracker blocking",false,()->NormalBrowser.open(this));
         p.add(R.drawable.ic_language,"Private Tor browser","HTTPS and approved .onion pages · Local chat only",false,torPanel::open);
         p.add(R.drawable.ic_description,"Recap","Summarize the last page or search",false,()->{
             if(last.isEmpty()){notice("Read a page or search first.");return;}

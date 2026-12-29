@@ -1,3 +1,16 @@
+## Aether 0.15.0 Preview · Android 12+ · ARM64
+
+[Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.15.0-preview/dist/Aether-0.15.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.15.0-preview/dist/Aether-0.15.0-preview.apk.sha256)
+
+Install over Preview 0.14.1. Keep a safe backup of important chats before upgrading.
+
+- Choose Connections → HTTPS, then chat sliders → HTTPS browser. Browse public sites directly with TLS for requests and responses, local ad and tracker filters, images, styles and zoom. Direct sites see your IP. Scripts stay disabled, so some sites and sign-ins will not work.
+- Tor remains separate. Opening an external link from Tor now requires confirmation.
+- Chats and memory migrate to Keystore-backed encrypted files. Protect exports with a passphrase or explicitly export plaintext. Screenshot blocking defaults to on and diagnostics default to off.
+- GGUF weight reuse, CPU-specific builds, faster-core defaults, incremental streaming and memory warnings target lower-end devices. Both ARM64 libraries are included. LiteRT components are retained.
+
+Host tests and loopback checks cover the software policies. Physical-device browser, migration, import, cancellation, network-loss, Android Keystore and speed checks remain pending. Blocking is not comprehensive and TLS does not hide DNS or network metadata.
+
 ## Aether 0.14.1 Preview · Android 12+ · ARM64
 
 [Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.14.1-preview/dist/Aether-0.14.1-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.14.1-preview/dist/Aether-0.14.1-preview.apk.sha256)

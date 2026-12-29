@@ -42,3 +42,5 @@ java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.LiteCheck
 javac -encoding UTF-8 -cp 'build/deps/*:build/classes:build/test-json.jar' -d build/tests test/TorCheck.java test/TorProxyCheck.java
 java -cp 'build/deps/*:build/tests:build/classes:build/test-json.jar' dev.odstudios.aether.TorCheck
 java -cp 'build/deps/*:build/tests:build/classes:build/test-json.jar' dev.odstudios.aether.TorProxyCheck
+javac -cp 'build/deps/*:build/classes' -d build/tests test/BrowserCheck.java
+java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.BrowserCheck
