@@ -1491,6 +1491,14 @@ public class Main extends Activity {
     }
     void openBrowser(String url){
         try{url=Web.check(url).toString();}catch(Exception invalid){notice("Only public HTTPS links can open here.");return;}
+        if(mode==0){notice("Offline");return;}
+        String link=url;
+        if(mode==2){builder().setTitle("This opens outside Tor.").setMessage(link)
+            .setPositiveButton("Copy link",(d,i)->copyText(link,"Link copied"))
+            .setNegativeButton("Open anyway",(d,i)->{if(mode!=0)launchExternal(link);}).show();return;}
+        launchExternal(link);
+    }
+    void launchExternal(String url){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
         catch(ActivityNotFoundException e){notice("No browser available");}
     }
