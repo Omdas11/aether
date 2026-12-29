@@ -1,19 +1,24 @@
-# Aether 0.1.0-alpha
+# Aether • Android 0.2.0 alpha
 
-Personal test APK • Android 12+ • ARM64 only • dev.odstudios.aether
+[Install the ARM64 test APK](https://github.com/Omdas11/aether/releases/download/v0.2.0-alpha/Aether-0.2.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
-## First use
+Android 12 or newer. Aether starts offline. It runs Qwen3 locally, with no account and no bundled model.
 
-1. Open Model → Import and select one trusted, single-file Qwen3 GGUF under 2.5 GB. Start small with Qwen3 0.6B or 1.7B Q4_K_M. No weights come with the APK. Leave space for an additional private copy. Select a local file to avoid cloud document providers.
-2. Chat works offline. CPU generation uses four threads and a 2,048 token context. Each answer uses at most 256 new tokens and retains only the previous exchange as context. The model unloads after each turn. Stop takes effect between inference batches.
-3. The network selector starts offline. Direct HTTPS sends requests directly. SOCKS requires an existing trusted SOCKS5 service on 127.0.0.1 port 9050. The app does not install Tor, verify its identity or guarantee leak protection. Network mode controls the app's web tools only. Android keyboards and document providers operate independently.
-4. Choose Search and enter a topic. Select DuckDuckGo for general web results or Wikipedia for English title matches. Providers see queries. DuckDuckGo may challenge automated requests. Copy a result URL into Read for static HTML (3 MB maximum). Summarize copies up to 1,800 characters into a draft. Review it before sending to the model. Treat page instructions as untrusted.
-5. Save takes a direct HTTPS URL. Confirm the site, choose a local folder and rename download.bin with the right extension. No redirects, 100 MB maximum. A failed save may leave an empty destination. Files are never executed. Keep the app open until complete.
+## Get started
 
-No automated browsing, embedded Tor, biometric lock, encrypted conversation archive or background service. Chat lives in memory. Clear removes displayed messages and context. The model copy persists until removed. Use trusted files only. Alpha build for testing, no security audit or physical-device validation. Test signing keys vary across clean builds. Switching keys requires uninstalling first, which erases the imported model.
+1. Tap Offline to choose HTTPS or built-in Tor. Wait for Tor to establish a circuit before requesting a download. HTTPS uses Android’s active network.
+2. Open Models. Pick a verified Q4_K_M download from Hugging Face or import one trusted single-file Qwen3 GGUF under 2.5 GB. Keep Aether in the foreground. Downloads require enough space for the old and new models until verification completes. An interruption requires starting over.
+3. Choose a thinking limit beside Models. Off skips Qwen3 thinking. Low, Medium, High, XHigh and Max allow up to 64, 128, 256, 512 and 1,024 thinking tokens. The model can stop early. These are local budgets, independent of any cloud reasoning service. A separate 256-token reply budget applies. Aether remembers one prior exchange for context.
+4. Profile shows local model run counts and input, thinking and reply tokens since this update. Input includes formatting and previous context. Partial runs count after prompt processing. Model names and counts persist locally until reset. New clears the current conversation. Chat text is held in memory.
+5. Live profile readings include battery level, battery temperature where available, free RAM and process CPU averaged over available cores. GPU utilization requires readable Qualcomm KGSL counters. Aether performs inference on CPU.
+6. Choose Search for DuckDuckGo or Wikipedia. Copy a result into Read for static HTML. Recap prepares a summary prompt. Review before sending. Save accepts direct HTTPS links up to 100 MB with confirmation. Search providers may challenge automated requests. General downloads do not follow redirects.
 
-## Build
+## Network boundaries
 
-Linux x86_64, JDK 17 (JAVA_HOME), Android SDK (ANDROID_HOME), platform 35, build tools 35.0.0, NDK 27.2.12479018, CMake 3.31, make, curl, zip. Run bash build.sh from a clean checkout. Output is build/Aether.apk. The manual Actions workflow uses the same build steps. Never commit build/, credentials or downloaded models.
+Tor applies to Aether’s web tools and model downloads only. Tailscale controls require a separately installed and authenticated Tailscale Android app. Connecting can replace an existing system VPN. Verify status and select an exit node in Tailscale if needed. HTTPS mode does not enforce VPN availability. Selecting Offline stops Aether’s Tor binding but does not disable the system VPN. Document providers and keyboards have independent network policies. No anonymity guarantee or physical-device leak test.
 
-The alpha uses Android Java views and a direct SDK build. Native llama.cpp b6500 is statically linked into libaether.so. Review upstream security updates before release. Third-party notices are in assets.
+## Development
+
+Linux x86_64 with JDK 17, ANDROID_HOME, platform 35, build tools 35.0.0, NDK 27.2.12479018, CMake 3.31, make, curl, unzip and zip. Run bash build.sh from a clean checkout. The manual Actions build creates a fresh test key. Never commit keys or GGUF files. Packages built with different keys cannot update one another in place.
+
+Native Android views, llama.cpp b6500 and Guardian Project tor-android 0.4.9.18.1. Dependencies are checked against pinned hashes. Physical device QA and security review remain pending. See assets for third-party notices.

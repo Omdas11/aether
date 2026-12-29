@@ -7,7 +7,7 @@
 #include <stdexcept>
 static std::mutex gate;
 extern "C" JNIEXPORT jstring JNICALL
-Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyteArray input) {
+Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyteArray input,jint budget,jintArray usage) {
     std::lock_guard<std::mutex> lock(gate);
     static const bool ready=[](){llama_backend_init();return true;}();
     auto clazz=e->GetObjectClass(app);
@@ -27,7 +27,7 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
         int n=llama_tokenize(vocab,text.data(),text.size(),tokens.data(),2048,false,true);
         if(n<=0||n>1792) throw std::runtime_error("Context full. Clear the chat or shorten your message.");
         auto p=llama_context_default_params();
-        p.n_ctx=2048; p.n_batch=256; p.n_threads=p.n_threads_batch=4;
+        p.n_ctx=2048+budget+32; p.n_batch=256; p.n_threads=p.n_threads_batch=4;
         std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(raw,p),llama_free);
         if(!ctx) throw std::runtime_error("Insufficient memory. Try a smaller model.");
         std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(llama_sampler_chain_default_params()),llama_sampler_free);
@@ -41,16 +41,37 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
             e->DeleteLocalRef(a);
             return more;
         };
+        jint counts[3]={0,0,0};
+        auto record=[&](){ e->SetIntArrayRegion(usage,0,3,counts); };
         for(int i=0;i<n;i+=256){
             if(!send("",0))return nullptr;
             if(llama_decode(ctx.get(),llama_batch_get_one(tokens.data()+i,std::min(n-i,256))))throw std::runtime_error("Prompt failed.");
+            counts[0]+=std::min(256,n-i);
+            record();
         }
-        for(int i=0;i<256;i++){
+        std::string tail;
+        bool thinking=budget>0;
+        while(counts[1]<256){
+            if(thinking && counts[2]>=budget){
+                const std::string end="\n</think>\n\n";
+                llama_token close[16];
+                int m=llama_tokenize(vocab,end.data(),end.size(),close,16,false,true);
+                if(m<=0||llama_decode(ctx.get(),llama_batch_get_one(close,m)))throw std::runtime_error("Cannot finish thinking");
+                thinking=false;
+            }
             auto id=llama_sampler_sample(sampler.get(),ctx.get(),-1);
             if(llama_vocab_is_eog(vocab,id)) break;
             char b[4096];
-            int len=llama_token_to_piece(vocab,id,b,sizeof b,0,false);
-            if(len<0||!send(b,len))break;
+            int len=llama_token_to_piece(vocab,id,b,sizeof b,0,true);
+            if(len<0)break;
+            counts[thinking?2:1]++;
+            record();
+            if(thinking){
+                tail.append(b,len);
+                if(tail.find("</think>")!=std::string::npos)thinking=false;
+                if(tail.size()>32)tail.erase(0,tail.size()-32);
+                if(!send("",0))break;
+            }else if(!send(b,len))break;
             if(llama_decode(ctx.get(),llama_batch_get_one(&id,1)))throw std::runtime_error("Generation stopped.");
         }
         return nullptr;

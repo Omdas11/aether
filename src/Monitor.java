@@ -1,0 +1,33 @@
+package dev.odstudios.aether;
+
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import java.io.*;
+import java.util.Locale;
+
+final class Monitor {
+    private long wall=SystemClock.elapsedRealtime(), cpu=android.os.Process.getElapsedCpuTime();
+    private String gpu(){
+        try(BufferedReader f=new BufferedReader(new FileReader("/sys/class/kgsl/kgsl-3d0/gpubusy"))){
+            String[] parts=f.readLine().trim().split("\\s+");
+            long active=Long.parseLong(parts[0]),total=Long.parseLong(parts[1]);
+            if(active>=0&&total>0&&active<=total)return Math.round(100d*active/total)+"%";
+        }catch(Exception ignored){}
+        return "Unavailable";
+    }
+    String read(Context c){
+        long now=SystemClock.elapsedRealtime(),used=android.os.Process.getElapsedCpuTime();
+        int cores=Runtime.getRuntime().availableProcessors();
+        String pct=now-wall<200?"Sampling…":Math.min(100,Math.round(100d*(used-cpu)/((now-wall)*cores)))+"%";
+        wall=now;cpu=used;
+        var info=new ActivityManager.MemoryInfo();
+        c.getSystemService(ActivityManager.class).getMemoryInfo(info);
+        var battery=c.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        String power=c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)+"%";
+        if(battery!=null&&battery.hasExtra(BatteryManager.EXTRA_TEMPERATURE))
+            power+="   ·   "+battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0)/10f+" °C";
+        return "Battery      "+power+"\nApp CPU    "+pct+"  /  "+cores+" cores\nDevice GPU    "+gpu()
+            +String.format(Locale.US,"\nFree RAM    %.1f / %.1f GB",info.availMem/1e9,info.totalMem/1e9);
+    }
+}

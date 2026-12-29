@@ -6,6 +6,9 @@ public class Check {
      try{Web.check(url);throw new AssertionError(url);}catch(IOException expected){}
    }
    Web.check("https://example.org/");
+   for(String[] model:Catalog.ALL)if(!Web.allowed(Web.check(model[3]))||model[2].length()!=64)throw new AssertionError();
+   if(Web.allowed(Web.check("https://hf.co.example.com"))||!Web.allowed(Web.check("https://us.aws.cdn.hf.co/x")))throw new AssertionError();
+   try{new Web(2,-1);throw new AssertionError();}catch(IllegalStateException expected){}
    try{new Web(0);throw new AssertionError();}catch(IllegalStateException expected){}
    Web canceled=new Web(1);canceled.cancel();
    try{canceled.get("https://example.org",new ByteArrayOutputStream(),100);throw new AssertionError();}catch(IOException expected){}
