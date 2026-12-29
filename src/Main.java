@@ -239,7 +239,7 @@ public class Main extends Activity {
         LinearLayout box=renderBubble(msgs.size()-1,false);
         LinearLayout card=(LinearLayout)box.getChildAt(1);
         card.removeAllViews();
-        replyText=label(body,16,fg);replyText.setTextIsSelectable(true);
+        replyText=label(body,16,fg);
         replyText.setPadding(0,0,0,0);replyText.setLineSpacing(dp(4),1);
         card.addView(replyText);
         return box;
@@ -250,12 +250,15 @@ public class Main extends Activity {
             ViewGroup group=(ViewGroup)v;
             for(int i=0;i<group.getChildCount();i++)bubbleTap(group.getChildAt(i),tap);
         }
-        if(v instanceof TextView||v instanceof LinearLayout)v.setOnClickListener(tap);
+        if(v instanceof TextView||v instanceof LinearLayout){
+            v.setOnClickListener(tap);
+            v.setOnLongClickListener(view->{tap.onClick(view);return true;});
+        }
     }
     void showActions(View source,boolean mine,String body){
         LinearLayout row=line();row.setBackground(shape(tint,26));
         String code=source.getTag() instanceof String?(String)source.getTag():null;
-        PopupWindow pop=new PopupWindow(row,dp(mine?48:code==null?96:144),dp(48),true);
+        PopupWindow pop=new PopupWindow(row,dp(mine?96:code==null?144:192),dp(48),true);
         pop.setOutsideTouchable(true);pop.setBackgroundDrawable(shape(tint,26));pop.setElevation(dp(8));
         row.addView(command(R.drawable.ic_copy,mine?"Copy your message":"Copy reply",()->{
             pop.dismiss();copyText(body,"Copied");
@@ -265,6 +268,12 @@ public class Main extends Activity {
         }),dp(48),dp(48));
         if(!mine)row.addView(command(R.drawable.ic_share,"Share reply",()->{
             pop.dismiss();shareReply(body);
+        }),dp(48),dp(48));
+        row.addView(command(R.drawable.ic_select,"Select part of message",()->{
+            pop.dismiss();
+            Sheet selection=new Sheet("Select text");
+            TextView text=selection.block(body);text.setTextIsSelectable(true);text.setTextColor(fg);
+            selection.show();
         }),dp(48),dp(48));
         Rect area=new Rect();source.getGlobalVisibleRect(area);
         Rect bounds=new Rect();scroll.getGlobalVisibleRect(bounds);
@@ -292,7 +301,7 @@ public class Main extends Activity {
         LinearLayout card=stack(mine?tint:light?panel:ink,21);
         card.setPadding(dp(12),dp(9),dp(12),dp(10));
         if(mine){
-            TextView t=label(body,16,fg);t.setTextIsSelectable(true);
+            TextView t=label(body,16,fg);
             t.setPadding(0,0,0,0);t.setLineSpacing(dp(4),1);card.addView(t);
         }else{
             card.addView(new Markdown(this).render(body));
@@ -328,7 +337,7 @@ public class Main extends Activity {
     }
     void clear(){
         if(busy)return;
-        saveChat();chatId="";dirty=false;header.setText("Aether");header.setContentDescription(null);
+        saveChat();chatId="";dirty=false;header.setText("Aether");header.setCompoundDrawablesRelative(null,null,null,null);header.setContentDescription(null);
         if(remote!=null){remote.previous=remote.answer="";}
         switchTab(0);
         feed.removeAllViews();msgs.clear(); previous=previousAnswer=last="";tokens=null;reply=null;input.setText("");
@@ -641,9 +650,12 @@ public class Main extends Activity {
         text=text.replaceAll("\\s+"," ").trim();
         if(chatId.isEmpty())text=text.substring(0,Math.min(56,text.length()));
         header.setText(text);
+        var pencil=getDrawable(R.drawable.ic_edit).mutate();pencil.setTint(muted);
+        pencil.setBounds(0,0,dp(16),dp(16));
+        header.setCompoundDrawablePadding(dp(4));header.setCompoundDrawablesRelative(null,null,pencil,null);
         header.setContentDescription("Rename chat, "+text);
     }
-    void renameChat(String key){
+    void renameChat(String key,boolean returnToList){
         EditText field=new EditText(this);
         field.setSingleLine();field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
         field.setText(title(parseChat(prefs.getString(key,"{}"))));field.selectAll();
@@ -656,6 +668,8 @@ public class Main extends Activity {
                     data.put("title",name);prefs.edit().putString(key,data.toString()).apply();
                     if(key.equals(chatId))updateHeader();
                 }catch(Exception e){notice("Could not rename chat.");}
+            }).setOnDismissListener(d->{
+                if(returnToList&&!isFinishing()&&!isDestroyed())drawer();
             }).show();
     }
 
@@ -764,7 +778,7 @@ public class Main extends Activity {
         try{return new org.json.JSONObject(s);}catch(Exception e){return new org.json.JSONObject();}
     }
     void saveChat(){
-        if(!dirty||welcome||msgs.size()<2)return;
+        if(!dirty||welcome||msgs.isEmpty())return;
         try{
             if(chatId.isEmpty())chatId="chat."+java.util.UUID.randomUUID();
             org.json.JSONObject data=parseChat(prefs.getString(chatId,"{}"));
@@ -805,9 +819,10 @@ public class Main extends Activity {
         notice(remote==null?"Chat restored":"Earlier messages stay on this device.");
     }
     void manage(String key,org.json.JSONObject c){
+        if(busy){notice("Finish this task to manage chats.");return;}
         Popup p=new Popup("Chat options",false);
         p.add(R.drawable.ic_chat_bubble_outline,"Open",title(c),false,()->loadChat(key,c));
-        p.add(R.drawable.ic_chat_bubble_outline,"Rename chat","",false,()->renameChat(key));
+        p.add(R.drawable.ic_edit,"Rename chat","",false,()->renameChat(key,true));
         p.add(R.drawable.ic_check,c.optBoolean("pin")?"Unpin":"Pin","",false,()->{
             try{c.put("pin",!c.optBoolean("pin"));prefs.edit().putString(key,c.toString()).apply();drawer();}catch(Exception e){notice("Unable to update");}
         });
@@ -1076,6 +1091,16 @@ public class Main extends Activity {
             .setNegativeButton("Back",(d,i)->pick(c)).setPositiveButton("Select",(d,i)->select.run()).show();
         else select.run();
     }
+    void deleteModelRow(Sheet s,boolean reopen){
+        View row=entry(R.drawable.ic_trash,"Delete model","Keep chats and settings",gold,false,()->{
+            if(busy||Transfer.running){
+                Toast.makeText(this,"Pause the download or finish the current task first.",Toast.LENGTH_SHORT).show();
+                return;
+            }
+            s.dismiss();deleteInstalled(reopen);
+        });
+        s.add(row);
+    }
     void deleteInstalled(boolean reopen){
         if(busy||Transfer.running){notice("Finish the task or pause the download first.");return;}
         String name=current();
@@ -1121,8 +1146,7 @@ public class Main extends Activity {
         s.caption("INSTALLED MODEL");
         if(model.exists()){
             s.block(displayModel(current())+"  ·  "+size(model.length()));
-            if(!startedRunning&&!busy)s.link(R.drawable.ic_close,"Delete model","Keep chats and settings",gold,false,()->deleteInstalled(true));
-            else s.block("Pause the download or finish the current task to delete this model.");
+            deleteModelRow(s,true);
         }else s.block("No installed model");
         boolean partial=false;
         for(int i=0;i<Catalog.ALL.length;i++){
@@ -1172,6 +1196,7 @@ public class Main extends Activity {
     void drawer(){
         if(!busy)saveChat();
         Popup p=new Popup("Aether",true);
+        p.note("Preview 0.10.1");
         p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
         p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
         p.section("CHATS");
@@ -1189,6 +1214,9 @@ public class Main extends Activity {
                     if(busy){notice("Stop the running task before opening another chat.");return;}
                     loadChat(key,c);
                 }));
+            row.addView(command(R.drawable.ic_edit,"Rename "+title(c),()->{
+                p.dismiss();renameChat(key,true);
+            }),dp(44),dp(48));
             Button more=button("•••",()->{p.dismiss();manage(key,c);});
             more.setContentDescription("Chat options for "+title(c));
             ripple(more,Color.TRANSPARENT,18);
@@ -1257,7 +1285,7 @@ public class Main extends Activity {
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
         s.caption("RUNTIME");
-        s.block("Aether 0.10.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nllama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.10.1 Preview  ·  Android "+Build.VERSION.RELEASE+"\nllama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1335,7 +1363,7 @@ public class Main extends Activity {
         s.link(R.drawable.ic_tune,"Developer","Live logs and local inference",aqua,false,this::developer);
         s.caption("PRIVACY");
         s.block("Chats are saved in private app storage. Screenshots are allowed. Cloud connections send new messages to the selected server. Credentials are cleared when you disconnect or Aether closes.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.10.0 PREVIEW");s.show();
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.10.1 PREVIEW");s.show();
     }
     void tools(){
         if(busy)return;
@@ -1539,6 +1567,7 @@ public class Main extends Activity {
         Sheet s=new Sheet("Models");question(s,8);s.item("View downloads",this::downloads);
         storage(s);s.caption("ACTIVE ON THIS DEVICE");
         s.block(model.exists()?current()+"   ·   "+model.length()/1000000+" MB":"No model installed");
+        if(model.exists())deleteModelRow(s,false);
         s.link(R.drawable.ic_memory,"Local GGUF","Import or remove a model",lavender,false,this::localModels);
         s.caption("HUGGING FACE    /    BARTOWSKI");
         s.block("Select a Q4_K_M model. Installation replaces your current model after verification.");
@@ -1595,7 +1624,7 @@ public class Main extends Activity {
         header.setOnClickListener(v->{
             if(msgs.isEmpty())return;
             if(chatId.isEmpty())saveChat();
-            if(!chatId.isEmpty())renameChat(chatId);
+            if(!chatId.isEmpty())renameChat(chatId,false);
         });
         brand.addView(header,-1,-2);flex(head,brand);
         head.addView(command(R.drawable.ic_palette,light?"Switch to dark theme":"Switch to light theme",()->{
@@ -1674,6 +1703,7 @@ public class Main extends Activity {
             p.add(R.drawable.ic_memory,pretty,model.length()/1000000+" MB  ·  on this device",remote==null,()->{
                 remote=null;switchTab(0);notice("Local • "+pretty+" • chat kept");
             });
+            p.add(R.drawable.ic_trash,"Delete model",pretty,false,()->deleteInstalled(false));
         }else p.note("No local model downloaded yet. Add one to chat fully offline.");
         p.add(R.drawable.ic_download,"Model library","Download or import a GGUF",false,this::models);
         if(remote!=null){

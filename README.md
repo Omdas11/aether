@@ -1,6 +1,6 @@
-# Aether • Android 0.10.0 preview
+# Aether • Android 0.10.1 preview
 
-[Download Preview 0.10 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.10.0-preview/dist/Aether-0.10.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
+[Download Preview 0.10.1 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.10.1-preview/dist/Aether-0.10.1-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
 Android 12 or newer. Aether starts offline. It runs Qwen3, Qwen2.5, Gemma 3 IT and SmolLM2 Instruct locally, with no account and no bundled model.
 
@@ -24,7 +24,7 @@ Events include app state, transfer outcomes, local inference times and token cou
 
 Developer settings let you select up to eight CPU threads within the device's available core count, show timing in chat, keep the screen awake during local generation and record detailed progress. Thread changes apply to the next reply.
 
-Tap a message to reveal Copy and, for replies, Share. Tap a code block for a code-only copy action. Share opens the Android chooser for the selected response, preserving the original Markdown.
+Tap or hold a finished message to reveal the Copy icon and, for replies, Share. The selection icon opens a separate view for copying part of a message. Tap a code block for a code-only copy action. Share opens the Android chooser for the selected response, preserving the original Markdown.
 
 ## Model pricing and availability
 
@@ -36,7 +36,7 @@ Tap the info icon beside any Generation setting for a short explanation.
 
 ## Workspace
 
-Tap the menu in the upper left for New chat, your saved chats (tap to open, ••• to rename, pin, export or delete), Models, Connections, Usage & Quota, Tools, Profile and Settings. Tap the avatar for Profile, where you can add a profile photo from this device; it is stored only in Aether's private storage and never uploaded. Tap a chat title to rename it. The header palette switches between light and dark. In Settings choose Light, Dark or System appearance plus a theme variant, including the new Mint Light. Assistant replies render Markdown (headings, lists, tables, code blocks with copy) and LaTeX math as formatted Unicode, fully offline; the raw text stays copyable and exportable. Screenshots are enabled, so chats may be visible in screen captures and Android task previews. Display name, photo, theme and counters stay local. Live readings refresh about every 1.5 seconds in the foreground.
+Tap the menu in the upper left for New chat, your saved chats (tap to open, ••• to rename, pin, export or delete), Models, Connections, Usage & Quota, Tools, Profile and Settings. Tap the avatar for Profile, where you can add a profile photo from this device; it is stored only in Aether's private storage and never uploaded. Tap a chat title or its pencil in the drawer to rename it. The header palette switches between light and dark. In Settings choose Light, Dark or System appearance plus a theme variant, including the new Mint Light. Assistant replies render Markdown (headings, lists, tables, code blocks with copy) and LaTeX math as formatted Unicode, fully offline; the raw text stays copyable and exportable. Screenshots are enabled, so chats may be visible in screen captures and Android task previews. Display name, photo, theme and counters stay local. Live readings refresh about every 1.5 seconds in the foreground.
 
 ## Get started
 

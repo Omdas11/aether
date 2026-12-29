@@ -78,7 +78,7 @@ final class Markdown {
                 t.setText(Md.latex(blk.text));
                 t.setTextSize(17);t.setTextColor(app.fg);
                 t.setTypeface(Typeface.create("serif",Typeface.ITALIC));
-                t.setGravity(Gravity.CENTER);t.setTextIsSelectable(true);
+                t.setGravity(Gravity.CENTER);
                 t.setBackground(app.shape(app.panel,14));
                 t.setPadding(app.dp(12),app.dp(10),app.dp(12),app.dp(10));
                 t.setLineSpacing(app.dp(3),1);
@@ -99,7 +99,7 @@ final class Markdown {
         box.addView(head);
         TextView body=new TextView(app);
         body.setTag(blk.text);body.setText(blk.text);body.setTextSize(13);body.setTextColor(app.fg);
-        body.setTypeface(Typeface.MONOSPACE);body.setTextIsSelectable(true);
+        body.setTypeface(Typeface.MONOSPACE);
         body.setPadding(app.dp(4),app.dp(2),app.dp(10),app.dp(2));
         body.setLineSpacing(app.dp(2),1);
         HorizontalScrollView scroll=new HorizontalScrollView(app);
@@ -138,8 +138,8 @@ final class Markdown {
         t.setTextSize(size);t.setTextColor(color);
         t.setTypeface(app.regular);
         t.setLineSpacing(app.dp(3),1);
-        t.setTextIsSelectable(true);
-        t.setMovementMethod(LinkMovementMethod.getInstance());
+        if(t.getText() instanceof Spanned&&((Spanned)t.getText()).getSpans(0,t.length(),ClickableSpan.class).length>0)
+            t.setMovementMethod(LinkMovementMethod.getInstance());
         t.setHighlightColor((app.lavender&0xffffff)|0x44000000);
         return t;
     }

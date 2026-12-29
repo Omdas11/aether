@@ -1,3 +1,15 @@
+## Aether 0.10.1 Preview · Android 12+ · ARM64
+
+[Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.10.1-preview/dist/Aether-0.10.1-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.10.1-preview/dist/Aether-0.10.1-preview.apk.sha256)
+
+Install over Preview 0.10 or 0.9. Open the drawer and look for Preview 0.10.1. The separate Alpha app is unchanged.
+
+- Tap or hold a completed bubble for icon-only actions. Use Select text for a partial selection, or tap code for code-only copying.
+- Rename from the chat header, the pencil in the chat list, or the chat options menu.
+- Delete an installed model from Models, Downloads or the model picker. Confirmation keeps chats and settings intact. Finish generation or pause a transfer before deleting.
+
+Physical Android testing is pending.
+
 ## Aether 0.10.0 Preview · Android 12+ · ARM64
 
 [Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.10.0-preview/dist/Aether-0.10.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.10.0-preview/dist/Aether-0.10.0-preview.apk.sha256)
