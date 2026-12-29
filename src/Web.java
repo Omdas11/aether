@@ -22,6 +22,7 @@ final class Web implements Cloud.Transport {
         Proxy route=mode==2?new Proxy(Proxy.Type.SOCKS,new InetSocketAddress("127.0.0.1",port)):Proxy.NO_PROXY;
         OkHttpClient.Builder builder=new OkHttpClient.Builder().proxy(route).followRedirects(false);
         builder.addInterceptor(chain->{
+            rejectOnion(chain.request().url());
             if(Web.route!=expected||stopped)throw new IOException("Network disabled or route changed");
             return chain.proceed(chain.request());
         });
@@ -48,10 +49,15 @@ final class Web implements Cloud.Transport {
             return body;
         }
     }
+    private static void rejectOnion(HttpUrl u)throws IOException{
+        String h=u.host().replaceFirst("[.]+$","");
+        if(h.equals("onion")||h.endsWith(".onion"))throw new IOException("Use the private Tor reader for onion addresses.");
+    }
     static HttpUrl check(String s) throws IOException {
         HttpUrl u=HttpUrl.parse(s);
         if(u==null||!u.isHttps()||!u.username().isEmpty()||!u.password().isEmpty())
             throw new IOException("Enter a valid HTTPS link without credentials.");
+        rejectOnion(u);
         return u;
     }
     void get(String link, OutputStream out,long limit) throws IOException {

@@ -1,6 +1,6 @@
-# Aether • Android 0.12.0 preview
+# Aether • Android 0.13.0 preview
 
-[Download Preview 0.12.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.12.0-preview/dist/Aether-0.12.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
+[Download Preview 0.13.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.13.0-preview/dist/Aether-0.13.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
 Android 12 or newer. Aether starts offline. It runs Qwen3, Qwen2.5, Gemma 4 E2B, Gemma 3 IT and SmolLM2 Instruct locally, with no account and no bundled model.
 
@@ -83,9 +83,21 @@ Aether saves after a successful model list or notebook check. For fallback model
 - **GitHub Codespaces** accepts an existing forwarded URL (https://NAME-PORT.app.github.dev) with its Codespace GITHUB_TOKEN. Use only your own trusted Codespace. A model server token can be supplied separately. See [GitHub port forwarding](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace).
 - **Kaggle Notebook** accepts owner/notebook-slug and a Kaggle API token. Check notebook status, then return to the card to open Kaggle or request an interactive T4 session. Confirm quota use before starting. Run cells and stop the session in Kaggle. Forgetting credentials does not close a remote session. Notebook status is separate from interactive GPU availability and live chat.
 
-For compatible servers, Aether fetches /models and sends non-streaming requests to /chat/completions. Gemini uses generateContent. Switching models keeps the open chat on this device; only the selected cloud session's own previous turn is sent with a new prompt, never your local history. Remaining quota appears only when providers expose supported rate-limit headers. Menu → Help explains setup. Only new prompts and one previous cloud exchange are sent. Local thinking limits are hidden during cloud chat. Provider-reported usage is counted when available. Disconnect and Offline end active connections while keeping saved credentials. Screenshots are disabled only on credential forms.
+For compatible servers, Aether fetches /models and sends non-streaming requests to /chat/completions. Gemini uses generateContent. Switching models keeps the open chat on this device; only the selected cloud session's own previous turn is sent with a new prompt, never your local history. Remaining quota appears only when providers expose supported rate-limit headers. Menu → Help explains setup. Only new prompts and one previous cloud exchange are sent. Local thinking limits are hidden during cloud chat. Provider-reported usage is counted when available. Disconnect and Offline end active connections while keeping saved credentials. Screenshots are disabled on credential forms and in the Tor reader.
 
 Navigation is informed by the [Android Reply Material sample](https://github.com/android/compose-samples/tree/main/Reply). Native Android Views implement the layout. Manrope and Material Icons notices are in assets.
+
+## Private Tor reader
+
+1. Install the official [Orbot Android app](https://orbot.app/) (package `org.torproject.android`). In **Settings → Tor / Privacy**, tap **Open Orbot**, start Tor there, then return to Aether. Enable the reader and check Orbot’s local SOCKS port. The default is `socks5h://127.0.0.1:9050`. Test connection sends just a SOCKS5 greeting to that port. Any process speaking SOCKS5 can answer. This test cannot establish whether it is Tor or whether a circuit is ready.
+2. Save the proxy and text limit (8,000 characters by default, 1–32,000). Approve each hostname explicitly. The list starts empty and accepts exactly 56 base32 characters plus `.onion`. The proxy handles service address validity beyond this format check.
+3. Enable networking in Connections, then open the chat sliders → **Private Tor reader**. Paste the exact HTTP or HTTPS URL there. Keep sensitive URLs out of ordinary chats, web search and cloud prompts. The reader always connects to the configured Orbot port. Aether blocks the reader while its own built-in Tor daemon is starting or using that same port. Choose HTTPS for the general route to avoid this conflict. Aether’s built-in Tor exit test is separate.
+4. Read the cleaned passage, then optionally ask the installed local model about it. A question uses only the displayed passage (up to 2,200 characters), with no previous answers or saved memory. The private answer limit is 768 tokens. Use Next for longer pages. Some inline styling is discarded conservatively, including text that might actually be visible.
+5. Close the reader, leave the app or tap **Clear Tor session data** to cancel work and discard the private view. Open a fresh session to read another page. Settings and approved domains persist separately. Remove approvals individually.
+
+Each page gets a single SOCKS5 domain-name request with no direct fallback, redirects, cookies, credentials, JavaScript, subresources, attachments or disk cache. HTTP/1.x text responses must be UTF-8 compatible, uncompressed, at most 1,000,000 body bytes and received within 15 seconds. HTTPS uses platform certificate checks. The normal web client and external link handler reject onion hosts.
+
+The isolation boundary is application code in the Aether process. The private inference adapter can load the selected model and return inert text. It has no action dispatcher, browser, file tools, cloud API, transcript storage, diagnostics or backup path. Prompt delimiters cannot guarantee truthful answers or prevent all manipulation of model output. Never act on untrusted instructions. Managed strings may remain until garbage collection. Android keyboards, accessibility services and the proxy are separate trust boundaries. No independent security audit or device-level anonymity guarantee.
 
 ## Network boundaries
 

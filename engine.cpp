@@ -93,3 +93,10 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
         return nullptr;
     }catch(const std::exception& ex){return e->NewStringUTF(ex.what());}
 }
+
+// Private sessions receive chunks on their own object, never on Main's chat stream.
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_odstudios_aether_TorInference_run(JNIEnv* e,jobject receiver,jstring file,jbyteArray input,jint threads) {
+    return Java_dev_odstudios_aether_Main_generate(e,receiver,file,input,0,e->NewIntArray(3),
+        0.4f,1.10f,40,0.90f,768,threads);
+}

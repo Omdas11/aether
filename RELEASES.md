@@ -1,3 +1,15 @@
+## Aether 0.13.0 Preview · Android 12+ · ARM64
+
+[Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.13.0-preview/dist/Aether-0.13.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.13.0-preview/dist/Aether-0.13.0-preview.apk.sha256)
+
+Install over Preview 0.12.0. The private Tor reader starts disabled with an empty allowlist.
+
+- **Settings → Tor / Privacy** lets you approve exact v3 domains, configure the local SOCKS5 port, test the greeting and set a content limit. Install [Orbot](https://orbot.app/), tap **Open Orbot** and start its Tor daemon. Check its SOCKS port (default 9050). A SOCKS5 response alone cannot verify Tor.
+- Open the chat sliders → **Private Tor reader** to read one approved text page. Networking must be enabled. The reader never falls back to the main route. It rejects redirects, attachments and non-text responses.
+- Ask questions about the displayed passage with an installed local model. Reader content stays out of ordinary chat, cloud providers, tools, saved memory, logs and backups. Close the window or tap Clear Tor session data to discard the session. Approved domains remain until removed.
+
+This preview uses application-level separation. Model responses can still be misleading. Host tests and loopback mock proxy checks passed. Live onion sites, Orbot on Android, device DNS traffic and physical-device regression checks have not been tested.
+
 ## Aether 0.12.0 Preview · Android 12+ · ARM64
 
 [Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.12.0-preview/dist/Aether-0.12.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.12.0-preview/dist/Aether-0.12.0-preview.apk.sha256)
