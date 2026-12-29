@@ -7,7 +7,36 @@ import java.io.IOException;
 /** Volatile session. No credentials or response bodies go to preferences. */
 final class Cloud {
     interface Transport {String api(Request request)throws IOException;}
-    static final String[] names={"Cloudflare Tunnel","GitHub Codespaces","Kaggle Notebook","Gemini","Groq","Custom API"};
+    static final String[] names={"Cloudflare Tunnel","GitHub Codespaces","Kaggle Notebook","Gemini","Groq","Custom API",
+        "OpenRouter","SambaNova","Mistral","NVIDIA NIM","Z.ai GLM"};
+    // Free, no-card presets (checked Dec 2026). Kinds 6-10 are appended so
+    // existing kind indices, guides and saved state never shift.
+    static final String[] presetBase={null,null,null,null,null,null,
+        "https://openrouter.ai/api/v1","https://api.sambanova.ai/v1","https://api.mistral.ai/v1",
+        "https://integrate.api.nvidia.com/v1","https://api.z.ai/api/paas/v4"};
+    static final String[] quotaText={
+        "Your server sets the limit","Your Codespace sets the limit","Kaggle GPU quota applies",
+        "Free tier per project in AI Studio (Flash-class models, no card)",
+        "Free tier per model, about 30 requests/min and 1,000/day (no card)",
+        "Your endpoint sets the limit",
+        "Free models (:free and openrouter/free): 20 requests/min, 50/day; 1,000/day after a one-time $10 credit purchase. No card for the free plan",
+        "Free tier while no payment method is linked: 20 requests/min, 20/day and 200,000 tokens/day per listed model. Preview models, evaluation only",
+        "Experiment plan: monthly free allowance (about 1B tokens/month claimed), no card; phone verification may apply",
+        "Developer preview endpoints: about 40 requests/min, no card; phone verification and preview terms apply",
+        "GLM Flash models are $0 (GLM-4.7-Flash, GLM-4.5-Flash); rate limits are not published"};
+    static final String[] keyPage={null,null,null,"https://aistudio.google.com/apikey",
+        "https://console.groq.com/keys",null,"https://openrouter.ai/settings/keys",
+        "https://cloud.sambanova.ai","https://console.mistral.ai/api-keys",
+        "https://build.nvidia.com","https://z.ai/manage-apikey/apikey-list"};
+    // Used only when a preset's /models call fails for a non-auth reason,
+    // so a missing model-list endpoint cannot block a known free model.
+    static final String[][] fallback={null,null,null,null,null,null,
+        {"openrouter/free","nvidia/nemotron-3-ultra-550b-a55b:free","google/gemma-4-26b-a4b-it:free","google/gemma-4-31b-it:free"},
+        {"gpt-oss-120b","gemma-4-31B-it"},
+        {"mistral-small-latest","codestral-latest"},
+        {"nvidia/llama-3.3-nemotron-super-49b-v1","meta/llama-3.3-70b-instruct"},
+        {"glm-4.7-flash","glm-4.5-flash"}};
+    static boolean preset(int kind){return kind>=6&&kind<names.length;}
     final int kind;
     final String address,key,id,secret;
     final java.util.ArrayList<String> models=new java.util.ArrayList<>();
@@ -16,9 +45,10 @@ final class Cloud {
     String model="",previous="",answer="";
     Cloud(int kind,String location,String key,String id,String secret)throws IOException{
         this.kind=kind;this.key=key;this.id=id;this.secret=secret;
-        if(kind==3||kind==4){
+        if(kind==3||kind==4||preset(kind)){
             if(key.isEmpty())throw new IOException("Enter an API key.");
-            address=kind==3?"https://generativelanguage.googleapis.com/v1beta":"https://api.groq.com/openai/v1";
+            address=kind==3?"https://generativelanguage.googleapis.com/v1beta"
+                :kind==4?"https://api.groq.com/openai/v1":presetBase[kind];
             return;
         }
         if(kind==2){
@@ -67,6 +97,32 @@ final class Cloud {
             return address+" • "+state;
         }
         models.clear();
+        try{fetch(web);}catch(IOException e){
+            // Never mask a bad key with fallback models.
+            if(fallback[kind]==null||String.valueOf(e.getMessage()).startsWith("Access denied"))throw e;
+            models.clear();
+            for(String m:fallback[kind])models.add(m);
+        }
+        filterFree();
+        if(models.isEmpty())throw new IOException("No supported models returned. Check access and start your model server.");
+        model=models.get(0);
+        return names[kind]+" connected • "+model;
+    }
+    /** Keep the free promise: OpenRouter shows only $0 models; SambaNova and
+     *  Z.ai show their known free models first when the list contains them. */
+    void filterFree(){
+        if(kind==6){
+            models.removeIf(m->!m.equals("openrouter/free")&&!m.endsWith(":free"));
+            if(!models.contains("openrouter/free"))models.add(0,"openrouter/free");
+            else{models.remove("openrouter/free");models.add(0,"openrouter/free");}
+        }else if(kind==7||kind==10){
+            java.util.ArrayList<String> free=new java.util.ArrayList<>();
+            for(String want:fallback[kind])
+                for(String m:models)if(m.equalsIgnoreCase(want)&&!free.contains(m))free.add(m);
+            if(!free.isEmpty()){models.clear();models.addAll(free);}
+        }
+    }
+    void fetch(Transport web)throws Exception{
         String page="";
         java.util.Set<String> seen=new java.util.HashSet<>();
         do{
@@ -85,9 +141,6 @@ final class Cloud {
             }
             page=kind==3?response.optString("nextPageToken",""):"";
         }while(!page.isEmpty()&&seen.add(page)&&seen.size()<50);
-        if(models.isEmpty())throw new IOException("No supported models returned. Check access and start your model server.");
-        model=models.get(0);
-        return names[kind]+" connected • "+model;
     }
     static JSONObject turn(String role,String text)throws JSONException{
         return new JSONObject().put("role",role).put("content",text);
@@ -102,9 +155,14 @@ final class Cloud {
         JSONObject result=new JSONObject(web.api(request("/chat/completions",req)));
         JSONObject message=result.getJSONArray("choices").getJSONObject(0).getJSONObject("message");
         String text=message.optString("content","").trim();
+        if(text.isEmpty())text=message.optString("reasoning_content","").trim();
         if(text.isEmpty())throw new IOException("No answer received.");
         JSONObject usage=result.optJSONObject("usage");
-        if(usage!=null){stats[0]=usage.optInt("prompt_tokens");stats[1]=usage.optInt("completion_tokens");}
+        if(usage!=null){
+            stats[0]=usage.optInt("prompt_tokens");stats[1]=usage.optInt("completion_tokens");
+            JSONObject detail=usage.optJSONObject("completion_tokens_details");
+            if(detail!=null)stats[2]=detail.optInt("reasoning_tokens");
+        }
         previous=q;answer=text;return text;
     }
     static JSONObject part(String role,String text)throws JSONException{

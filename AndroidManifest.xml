@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.odstudios.aether" android:versionName="0.5.0-alpha" android:versionCode="5">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.odstudios.aether" android:versionName="0.6.0-alpha" android:versionCode="6">
 <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -9,6 +9,6 @@
 <application android:label="Aether" android:icon="@drawable/orbit" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
 <service android:name=".Transfer" android:exported="false" android:foregroundServiceType="dataSync"/>
 <service android:name="org.torproject.jni.TorService" android:exported="false"/>
-<activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="keyboardHidden|orientation|screenSize">
+<activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="keyboardHidden|orientation|screenSize|uiMode">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity></application></manifest>

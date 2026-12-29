@@ -22,5 +22,7 @@ javac -cp 'build/deps/*:build/classes:build/test-json.jar' -d build/tests test/C
 java -cp 'build/deps/*:build/tests:build/classes:build/test-json.jar' dev.odstudios.aether.CloudCheck
 javac -cp 'build/deps/*:build/classes:build/tests:build/test-json.jar' -d build/tests test/UpdateCheck.java
 java -cp 'build/deps/*:build/tests:build/classes:build/test-json.jar' dev.odstudios.aether.UpdateCheck
+javac -encoding UTF-8 -cp 'build/deps/*:build/classes' -d build/tests test/MdCheck.java
+java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.MdCheck
 javac -cp 'build/deps/*:build/classes' -d build/tests test/ResumeCheck.java
 java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.ResumeCheck

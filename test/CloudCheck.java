@@ -41,6 +41,33 @@ public class CloudCheck {
         mock.response="{\"name\":\"op\"}";
         kaggle.start(mock);
         expect(mock.last.url().encodedPath().endsWith("CreateKernelSession"));
+        // Free presets: fixed HTTPS bases, key required, no URL field needed.
+        Cloud router=new Cloud(6,"","key","","");
+        expect(router.address.equals("https://openrouter.ai/api/v1"));
+        try{new Cloud(7,"","","","");throw new AssertionError();}catch(IOException expected){}
+        // OpenRouter lists only $0 models, router first.
+        mock.response="{\"data\":[{\"id\":\"openai/gpt-5\"},{\"id\":\"google/gemma-4-26b-a4b-it:free\"},{\"id\":\"openrouter/free\"}]}";
+        router.check(mock);
+        expect(router.models.size()==2&&router.models.get(0).equals("openrouter/free"));
+        expect(mock.last.header("Authorization").equals("Bearer key"));
+        // SambaNova narrows to its known free-table models when present.
+        Cloud samba=new Cloud(7,"","key","","");
+        mock.response="{\"data\":[{\"id\":\"DeepSeek-V3.1\"},{\"id\":\"gpt-oss-120b\"}]}";
+        samba.check(mock);
+        expect(samba.models.size()==1&&samba.models.get(0).equals("gpt-oss-120b"));
+        // A preset without a usable /models list falls back to known models,
+        // but an auth failure is never masked.
+        Cloud zai=new Cloud(10,"","key","","");
+        Cloud.Transport broken=r->{throw new IOException("HTTP 404");};
+        zai.check(broken);
+        expect(zai.model.equals("glm-4.7-flash"));
+        Cloud.Transport denied=r->{throw new IOException("Access denied. Check the key");};
+        try{zai.check(denied);throw new AssertionError();}catch(IOException expected){}
+        // Reasoning tokens are counted as thinking.
+        mock.response="{\"choices\":[{\"message\":{\"content\":\"Hi\"}}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":9,\"completion_tokens_details\":{\"reasoning_tokens\":4}}}";
+        int[] cloudStats=new int[3];
+        expect(router.send(mock,"Hello",cloudStats).equals("Hi"));
+        expect(cloudStats[0]==5&&cloudStats[1]==9&&cloudStats[2]==4);
         System.out.println("Cloud request, token isolation, response and usage tests passed");
     }
 }
