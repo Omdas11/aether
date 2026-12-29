@@ -12,6 +12,9 @@ public class LocalCheck {
             check(text.startsWith("<bos>")==row[0].contains("gemma"));
             check(row[3].matches(".*/resolve/[0-9a-f]{40}/.*\\.(gguf|litertlm)"));
         }
+        ReplyBuffer stream=new ReplyBuffer();StringBuilder seen=new StringBuilder();
+        for(byte b:"Hi 👀 你好".getBytes(java.nio.charset.StandardCharsets.UTF_8)){stream.write(b);seen.append(stream.delta());}
+        check(seen.toString().equals("Hi 👀 你好"));
         CpuHistory cpu=new CpuHistory();
         cpu.add(0,89);cpu.add(1500,31);cpu.add(301000,12);
         check(cpu.recentPeak()==31&&cpu.peak==89);

@@ -202,7 +202,8 @@ public class Main extends Activity {
     Button run,network;
     TextView status;
     LinearLayout reply;TextView replyText;
-    ByteArrayOutputStream tokens;
+    ReplyBuffer tokens;
+    boolean lowMemory;
     String previous="",previousAnswer="",pending="",last="";
     String[] modes={"Offline","HTTPS","Tor"};
     String[] tabs={"Chat","Search","Read","Save"};
@@ -1757,6 +1758,9 @@ public class Main extends Activity {
         prefs=getSharedPreferences("local",MODE_PRIVATE);chats=new ChatStore(this,prefs);vault=new CredentialVault(this);protect(getWindow());initLogs();
         File[] leftovers=getCacheDir().listFiles(f->f.isFile()&&f.getName().endsWith(".part"));
         if(leftovers!=null)for(File f:leftovers)f.delete();
+        ActivityManager am=getSystemService(ActivityManager.class);
+        ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();am.getMemoryInfo(mem);
+        lowMemory=am.isLowRamDevice()||mem.totalMem<=4500000000L;
         level=prefs.getInt("effort",1);routes=new Routes(this);
         palette();loadAvatar();layout();switchTab(0);clear();
         worker.execute(()->{if(!chats.load())runOnUiThread(()->notice("Some chats could not be unlocked or migrated. Original files kept."));});
@@ -1948,10 +1952,11 @@ public class Main extends Activity {
             if(stats[1]>0&&stats[1]%32==0&&prefs.getBoolean("dev.verbose",false))logs.record(Event.PROGRESS,stats[1]);
             tokens.write(b,0,b.length);
             long now=SystemClock.elapsedRealtime();
-            if(now-lastDraw<100)return !stop;
+            if(now-lastDraw<(lowMemory?230:100))return !stop;
             lastDraw=now;
-            String text=new String(tokens.toByteArray(),StandardCharsets.UTF_8);
-            runOnUiThread(()->{if(replyText!=null){replyText.setText(text);bottom();}});
+            boolean first=tokens.first();String text=tokens.delta();
+            if(text.isEmpty())return !stop;
+            runOnUiThread(()->{if(replyText!=null){if(first)replyText.setText(text,TextView.BufferType.EDITABLE);else replyText.append(text);bottom();}});
         }
         return !stop;
     }
@@ -1963,7 +1968,7 @@ public class Main extends Activity {
             if(!model().exists()){modelMenu();return;}
             if(Transfer.running){notice("Pause the transfer before local chat.");return;}
             if(q.length()>6000){notice("Shorten your message.");return;}
-            input.setText("");bubble("YOU",q);reply=bubblePlain("AETHER","Loading…");tokens=new ByteArrayOutputStream();
+            input.setText("");bubble("YOU",q);reply=bubblePlain("AETHER","Loading…");tokens=new ReplyBuffer();lastDraw=0;
             String name=current();
             int limit=Prompt.thinking(name)?budgets[level]:0;
             int[] config=parameters(name);
