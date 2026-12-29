@@ -36,6 +36,7 @@ public class TorProxyCheck {
                         BufferedReader r=new BufferedReader(new InputStreamReader(in,US_ASCII));
                         check(r.readLine().equals("GET /post?q=test HTTP/1.1"));
                         check(r.readLine().equals("Host: "+HOST));
+                        check(r.readLine().startsWith("User-Agent: Mozilla/"));
                         check(r.readLine().startsWith("Accept: text/"));
                         check(r.readLine().equals("Accept-Encoding: identity"));
                         check(r.readLine().equals("Connection: close")&&r.readLine().isEmpty());

@@ -120,7 +120,7 @@ final class TorFetcher {
                 String path=ascii.getRawPath().isEmpty()?"/":ascii.getRawPath();
                 if(ascii.getRawQuery()!=null)path+="?"+ascii.getRawQuery();
                 String request="GET "+path+" HTTP/1.1\r\nHost: "+host+(uri.getPort()<0?"":":"+destination)
-                    +"\r\nAccept: text/html, text/plain\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n";
+                    +"\r\nUser-Agent: Mozilla/5.0 (Android 12; Mobile; rv:128.0) Gecko/128.0 Firefox/128.0\r\nAccept: text/html, text/plain\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n";
                 active.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
                 active.getOutputStream().flush();
                 body=read(new BufferedInputStream(active.getInputStream()));

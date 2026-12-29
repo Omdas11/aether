@@ -61,7 +61,7 @@ final class Web implements Cloud.Transport {
         return u;
     }
     void get(String link, OutputStream out,long limit) throws IOException {
-        active=client.newCall(new Request.Builder().url(check(link)).header("User-Agent","Aether/0.5 Android").build());
+        active=client.newCall(new Request.Builder().url(check(link)).header("User-Agent","Mozilla/5.0 (Android 12; Mobile; rv:128.0) Gecko/128.0 Firefox/128.0").build());
         if(stopped)throw new IOException("Cancelled");
         try(Response r=active.execute()){
             if(!r.isSuccessful())throw new IOException("HTTP "+r.code()+" • Use a direct link. Redirects are disabled.");
