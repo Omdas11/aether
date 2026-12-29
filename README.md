@@ -1,6 +1,6 @@
-# Aether • Android 0.13.0 preview
+# Aether • Android 0.13.1 preview
 
-[Download Preview 0.13.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.13.0-preview/dist/Aether-0.13.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
+[Download Preview 0.13.1 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.13.1-preview/dist/Aether-0.13.1-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
 Android 12 or newer. Aether starts offline. It runs Qwen3, Qwen2.5, Gemma 4 E2B, Gemma 3 IT and SmolLM2 Instruct locally, with no account and no bundled model.
 
@@ -87,15 +87,15 @@ For compatible servers, Aether fetches /models and sends non-streaming requests 
 
 Navigation is informed by the [Android Reply Material sample](https://github.com/android/compose-samples/tree/main/Reply). Native Android Views implement the layout. Manrope and Material Icons notices are in assets.
 
-## Private Tor reader
+## Private Tor browser
 
-1. Install the official [Orbot Android app](https://orbot.app/) (package `org.torproject.android`). In **Settings → Tor / Privacy**, tap **Open Orbot**, start Tor there, then return to Aether. Enable the reader and check Orbot’s local SOCKS port. The default is `socks5h://127.0.0.1:9050`. Test connection sends just a SOCKS5 greeting to that port. Any process speaking SOCKS5 can answer. This test cannot establish whether it is Tor or whether a circuit is ready.
-2. Save the proxy and text limit (8,000 characters by default, 1–32,000). Approve each hostname explicitly. The list starts empty and accepts exactly 56 base32 characters plus `.onion`. The proxy handles service address validity beyond this format check.
-3. Enable networking in Connections, then open the chat sliders → **Private Tor reader**. Paste the exact HTTP or HTTPS URL there. Keep sensitive URLs out of ordinary chats, web search and cloud prompts. The reader always connects to the configured Orbot port. Aether blocks the reader while its own built-in Tor daemon is starting or using that same port. Choose HTTPS for the general route to avoid this conflict. Aether’s built-in Tor exit test is separate.
+1. In **Settings → Tor / Privacy**, enable the reader. **Built-in Tor** is the default. Opening the enabled reader starts Aether’s Tor daemon once you have approved a domain. This switches the app network to Tor, pauses active transfers and waits for a circuit and a local SOCKS port. Select Offline to stop the shared daemon. App startup stays offline.
+2. To use [Orbot](https://orbot.app/) instead, select **Orbot**, start it via **Open Orbot**, and confirm its SOCKS port (default `socks5h://127.0.0.1:9050`). Enable networking in Connections. Use HTTPS for the general route to avoid conflicts with the embedded daemon. Test connection checks only the local SOCKS greeting and cannot authenticate the listener. There is no automatic fallback.
+3. Open the chat sliders → **Private Tor browser**. Enter a public HTTPS URL or a bare domain and tap Go. Onion destinations require prior approval in Tor / Privacy (56 base32 characters plus `.onion`). HTTP is allowed only for approved onion hosts. The content limit defaults to 8,000 characters and can be set from 1 to 32,000.
 4. Read the cleaned passage, then optionally ask the installed local model about it. A question uses only the displayed passage (up to 2,200 characters), with no previous answers or saved memory. The private answer limit is 768 tokens. Use Next for longer pages. Some inline styling is discarded conservatively, including text that might actually be visible.
-5. Close the reader, leave the app or tap **Clear Tor session data** to cancel work and discard the private view. Open a fresh session to read another page. Settings and approved domains persist separately. Remove approvals individually.
+5. Close the reader, leave the app or tap **Clear Tor session data** to cancel work and discard the private view. Back, Forward and Reload make fresh requests. The browser keeps up to 40 addresses in RAM. Tapping an eligible page link navigates through the selected Tor route. Navigation discards answers from the previous page. Settings and approved domains persist separately. Remove approvals individually.
 
-Each page gets a single SOCKS5 domain-name request with no direct fallback, redirects, cookies, credentials, JavaScript, subresources, attachments or disk cache. HTTP/1.x text responses must be UTF-8 compatible, uncompressed, at most 1,000,000 body bytes and received within 15 seconds. HTTPS uses platform certificate checks. The normal web client and external link handler reject onion hosts.
+This text-only browser does not implement the full Tor Browser engine. Websites, Tor software and Android components may retain traces. Each page gets a single SOCKS5 domain-name request with no direct fallback, redirects, cookies, credentials, JavaScript, subresources, attachments or disk cache. HTTP/1.x text responses must be UTF-8 compatible, uncompressed, at most 1,000,000 body bytes and received within 15 seconds. HTTPS uses platform certificate checks. The normal web client and external link handler reject onion hosts. Public HTTPS browsing is protected by these reader controls only inside the private browser.
 
 The isolation boundary is application code in the Aether process. The private inference adapter can load the selected model and return inert text. It has no action dispatcher, browser, file tools, cloud API, transcript storage, diagnostics or backup path. Prompt delimiters cannot guarantee truthful answers or prevent all manipulation of model output. Never act on untrusted instructions. Managed strings may remain until garbage collection. Android keyboards, accessibility services and the proxy are separate trust boundaries. No independent security audit or device-level anonymity guarantee.
 

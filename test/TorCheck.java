@@ -16,6 +16,15 @@ public class TorCheck {
     }
     public static void main(String[] args)throws Exception{
         Set<String> allowed=Collections.singleton(HOST);
+        check(TorFetcher.route(false,2,49231,false,"").equals("socks5h://127.0.0.1:49231"));
+        reject(()->TorFetcher.route(false,2,-1,true,TorFetcher.DEFAULT));
+        reject(()->TorFetcher.route(false,1,9050,true,TorFetcher.DEFAULT));
+        reject(()->TorFetcher.route(true,2,9050,true,TorFetcher.DEFAULT));
+        reject(()->TorFetcher.route(true,2,49231,false,TorFetcher.DEFAULT));
+        check(TorFetcher.route(true,2,49231,true,TorFetcher.DEFAULT).equals(TorFetcher.DEFAULT));
+        check(TorFetcher.browserTarget("https://example.org/page",Collections.emptySet()).getHost().equals("example.org"));
+        for(String unsafe:new String[]{"http://example.org","https://127.0.0.1","https://localhost","https://user@example.org","https://example.org:444","https://"+HOST})
+            reject(()->TorFetcher.browserTarget(unsafe,Collections.emptySet()));
         check(TorFetcher.port(TorFetcher.DEFAULT)==9050);
         for(String proxy:new String[]{"socks5://127.0.0.1:9050","socks5h://localhost:9050","socks5h://127.0.0.1:65536","socks5h://user@127.0.0.1:9050","socks5h://127.0.0.1:0"})
             reject(()->TorFetcher.port(proxy));

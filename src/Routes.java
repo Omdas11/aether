@@ -64,7 +64,7 @@ final class Routes {
             String progress="Connecting to Tor   ·   "+percent+"%";
             ui.post(()->{
                 if(session!=binding||service!=tor)return;
-                boolean lost=socks>0&&result<0;
+                boolean lost=socks>0&&result!=socks;
                 if(lost){started=SystemClock.elapsedRealtime();cancelWeb();}
                 socks=result;
                 String next=socks>0?"Tor circuit ready":progress;
@@ -93,7 +93,7 @@ final class Routes {
         }catch(RuntimeException ignored){}
         fail("service unavailable");
     }
-    private void cancelWeb(){Transfer.pause();if(app.web!=null)app.web.cancel();}
+    private void cancelWeb(){app.torPanel.lostCircuit();Transfer.pause();if(app.web!=null)app.web.cancel();}
     private void fail(String why){cancelWeb();disconnect();show("Retry Tor in Connections • "+why);}
     void disconnect(){
         ui.removeCallbacks(tick);

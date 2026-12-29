@@ -29,6 +29,17 @@ final class TorFetcher {
         }
         throw new IllegalArgumentException("Use socks5h://127.0.0.1:port (1–65535)");
     }
+    static String route(boolean external,int mode,int listener,boolean installed,String custom){
+        if(!external){
+            if(mode!=2||listener<1||listener>65535)throw new IllegalArgumentException("Built-in Tor is not ready.");
+            return "socks5h://127.0.0.1:"+listener;
+        }
+        int selected=port(custom);
+        if(!installed)throw new IllegalArgumentException("Install Orbot and start its Tor daemon.");
+        if(mode==2&&(listener<1||listener==selected))
+            throw new IllegalArgumentException("Wait for built-in Tor or choose a distinct Orbot port.");
+        return custom;
+    }
     static URI target(String url,Set<String> allowed){
         if(url.length()>4096||!url.matches("(?i)https?://[a-z2-7]{56}\\.onion(?::[1-9][0-9]{0,4})?(?:[/?][^#]*)?"))
             throw new IllegalArgumentException("Use an HTTP or HTTPS v3 onion URL without credentials or fragments.");
@@ -37,17 +48,39 @@ final class TorFetcher {
             throw new IllegalArgumentException("Approve this exact domain in Tor / Privacy first.");
         return u;
     }
+    static URI browserTarget(String url,Set<String> approved){
+        if(url.length()>4096)throw new IllegalArgumentException();
+        URI u=URI.create(url);
+        String h=u.getHost()==null?"":u.getHost().toLowerCase(Locale.ROOT);
+        if(h.endsWith(".onion"))return target(url,approved);
+        if(!"https".equalsIgnoreCase(u.getScheme())||u.getRawUserInfo()!=null||u.getRawFragment()!=null
+            ||(u.getPort()!=-1&&u.getPort()!=443)||h.length()>253
+            ||!h.matches("(?:[a-z0-9-]{1,63}[.])+[a-z]{2,63}")
+            ||h.matches(".*[.](local|localhost|internal|lan|home|arpa|test|invalid)"))
+            throw new IllegalArgumentException("Use public HTTPS or an approved onion address.");
+        return u;
+    }
     void cancel(){
         cancelled=true;
         try{socket.close();}catch(IOException ignored){}
     }
-    void test(String proxy)throws IOException{exchange(port(proxy),null,0);}
+    void test(String proxy)throws IOException{exchange(port(proxy),null,0,null);}
     String fetch(boolean enabled,String proxy,Set<String> allowed,String url,int limit)throws IOException{
         if(!enabled||limit<1||limit>32000)throw new IOException("Reader disabled or invalid limit");
         URI uri=target(url,allowed);
-        return exchange(port(proxy),uri,limit);
+        return exchange(port(proxy),uri,limit,null);
     }
-    private String exchange(int port,URI uri,int limit)throws IOException{
+    String browse(String proxy,Set<String> allowed,String url,int limit,Set<String> links)throws IOException{
+        URI uri=browserTarget(url,allowed);
+        return exchange(port(proxy),uri,limit,href->{
+            if(links.size()>=24||href.length()>2048||href.startsWith("#")||href.isEmpty())return;
+            try{
+                String dest=uri.resolve(href).toASCIIString().split("#",2)[0];
+                links.add(browserTarget(dest,allowed).toASCIIString());
+            }catch(IllegalArgumentException ignored){}
+        });
+    }
+    private String exchange(int port,URI uri,int limit,java.util.function.Consumer<String> links)throws IOException{
         Timer timer=new Timer(true);
         timer.schedule(new TimerTask(){public void run(){cancel();}},timeout);
         byte[] body=null;
@@ -59,7 +92,7 @@ final class TorFetcher {
             out.write(new byte[]{5,1,0});
             if(in.readUnsignedShort()!=0x0500)throw new IOException("SOCKS5 greeting rejected");
             if(uri==null)return "";
-            String host=domain(uri.getHost());
+            String host=uri.getHost().toLowerCase(Locale.ROOT);
             boolean secure=uri.getScheme().equalsIgnoreCase("https");
             int destination=uri.getPort()<0?(secure?443:80):uri.getPort();
             out.writeInt(0x05010003);out.writeByte(host.length());out.writeBytes(host);out.writeShort(destination);
@@ -70,7 +103,10 @@ final class TorFetcher {
             in.readFully(new byte[len+2]);
             Socket connection=socket;
             if(secure){
-                SSLSocket tls=(SSLSocket)((SSLSocketFactory)SSLSocketFactory.getDefault()).createSocket(socket,host,destination,true);
+                SSLContext context;
+                try{context=SSLContext.getInstance("TLS");context.init(null,null,null);}
+                catch(java.security.GeneralSecurityException e){throw new IOException("TLS unavailable");}
+                SSLSocket tls=(SSLSocket)context.getSocketFactory().createSocket(socket,host,destination,true);
                 SSLParameters p=tls.getSSLParameters();
                 p.setEndpointIdentificationAlgorithm("HTTPS");
                 p.setServerNames(Collections.singletonList(new SNIHostName(host)));
@@ -89,7 +125,7 @@ final class TorFetcher {
             }
             if(cancelled)throw new InterruptedIOException();
             timer.cancel();
-            return TorText.clean(body,limit);
+            return TorText.clean(body,limit,links);
         }finally{
             timer.cancel();socket.close();
             if(body!=null)Arrays.fill(body,(byte)0);

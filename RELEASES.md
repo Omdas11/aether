@@ -1,3 +1,17 @@
+## Aether 0.13.1 Preview · Android 12+ · ARM64
+
+[Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.13.1-preview/dist/Aether-0.13.1-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.13.1-preview/dist/Aether-0.13.1-preview.apk.sha256)
+
+Install over Preview 0.13.0. Open Settings → Tor / Privacy to enable the browser and select a route.
+
+- Chat sliders → Private Tor browser opens a text-only address bar for public HTTPS and approved onion pages. Back, Forward, Reload and page links use the selected proxy. Up to 40 addresses stay in RAM until you clear or leave. Redirects, scripts, cookies and downloads remain blocked. Sites, Android and Tor may retain traces.
+
+- Built-in Tor is the default. Opening the enabled reader with an approved domain starts Aether’s shared Tor daemon, switches the app route to Tor and pauses active transfers. Select Offline to stop it.
+- Orbot remains optional with its own saved SOCKS port. The reader never switches routes automatically or connects directly to a page.
+- Built-in sessions close on circuit loss or listener changes. Approved domains and the private local-only chat restrictions apply to both routes.
+
+Host policy and loopback SOCKS tests passed. Live Android checks for both daemons, device DNS traffic and model behavior remain pending.
+
 ## Aether 0.13.0 Preview · Android 12+ · ARM64
 
 [Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.13.0-preview/dist/Aether-0.13.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.13.0-preview/dist/Aether-0.13.0-preview.apk.sha256)
