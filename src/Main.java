@@ -158,7 +158,7 @@ public class Main extends Activity {
                     if(chart!=null)chart.invalidate();
                     for(int i=0;i<5;i++)if(i!=3)meters[i].setText(values[i]);
                     if(detail!=null)detail.setText(details());
-                    root.removeCallbacks(this);root.postDelayed(this,1500);
+                    root.removeCallbacks(this);root.postDelayed(this,lowMemory?4000:1500);
                 });
             });
         }
@@ -557,7 +557,7 @@ public class Main extends Activity {
         detail=s.block(details());chart=new CpuChart();s.add(chart);
         s.setOnDismissListener(d->{if(chart!=null&&chart.getParent()==s.list){detail=null;chart=null;}});
         storage(s);
-        s.block("App CPU is sampled across all cores every 1.5 seconds while visible. Gaps mark pauses. A dash means the device doesn’t expose a reading. Temperature is for the battery.");
+        s.block("App CPU is sampled across all cores every 1.5 seconds (4 seconds on low-memory devices) while visible. Gaps mark pauses. A dash means the device doesn’t expose a reading. Temperature is for the battery.");
         s.show();
     }
     void rename(Sheet s){
