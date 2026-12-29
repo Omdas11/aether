@@ -37,7 +37,7 @@ final class LiteChat {
                 threads=count;
             }
             if(app.stop)return "Stopped";
-            ConversationConfig cfg=config(app.prefs.getString("memory",""),app.previous,app.previousAnswer,settings);
+            ConversationConfig cfg=config(app.chats.get("memory",""),app.previous,app.previousAnswer,settings);
             try(Conversation chat=engine.createConversation(cfg)){
                 CountDownLatch done=new CountDownLatch(1);
                 AtomicBoolean failed=new AtomicBoolean();

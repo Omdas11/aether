@@ -22,7 +22,9 @@ final class CredentialVault {
         return store;
     }
     private static SecretKey key(int kind,boolean create)throws Exception{
-        String alias=CredentialRecord.slot(kind);
+        return deviceKey(CredentialRecord.slot(kind),create);
+    }
+    static synchronized SecretKey deviceKey(String alias,boolean create)throws Exception{
         SecretKey key=(SecretKey)store().getKey(alias,null);
         if(key!=null)return key;
         if(!create)throw new IOException();

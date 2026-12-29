@@ -652,7 +652,7 @@ public class Main extends Activity {
     TextView header;
     void updateHeader(){
         String[] first=msgs.get(0);
-        String text=chatId.isEmpty()?("YOU".equals(first[0])?first[1]:first[0]):title(parseChat(prefs.getString(chatId,"{}")));
+        String text=chatId.isEmpty()?("YOU".equals(first[0])?first[1]:first[0]):title(parseChat(chats.get(chatId,"{}")));
         text=text.replaceAll("\\s+"," ").trim();
         if(chatId.isEmpty())text=text.substring(0,Math.min(56,text.length()));
         header.setText(text);
@@ -664,14 +664,14 @@ public class Main extends Activity {
     void renameChat(String key,boolean returnToList){
         EditText field=new EditText(this);
         field.setSingleLine();field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
-        field.setText(title(parseChat(prefs.getString(key,"{}"))));field.selectAll();
+        field.setText(title(parseChat(chats.get(key,"{}"))));field.selectAll();
         builder().setTitle("Rename chat").setView(field).setNegativeButton("Cancel",null)
             .setPositiveButton("Save",(d,i)->{
                 String name=field.getText().toString().trim();
                 if(name.isEmpty()){notice("Chat name unchanged.");return;}
                 try{
-                    var data=parseChat(prefs.getString(key,"{}"));
-                    data.put("title",name);prefs.edit().putString(key,data.toString()).apply();
+                    var data=parseChat(chats.get(key,"{}"));
+                    data.put("title",name);chats.put(key,data.toString());
                     if(key.equals(chatId))updateHeader();
                 }catch(Exception e){notice("Could not rename chat.");}
             }).setOnDismissListener(d->{
@@ -780,6 +780,7 @@ public class Main extends Activity {
         });
     }
 
+    ChatStore chats;
     String chatId="",outbound="";
     boolean dirty;
     static org.json.JSONObject parseChat(String s){
@@ -789,11 +790,11 @@ public class Main extends Activity {
         if(!dirty||welcome||msgs.isEmpty())return;
         try{
             if(chatId.isEmpty())chatId="chat."+java.util.UUID.randomUUID();
-            org.json.JSONObject data=parseChat(prefs.getString(chatId,"{}"));
+            org.json.JSONObject data=parseChat(chats.get(chatId,"{}"));
             org.json.JSONArray items=new org.json.JSONArray();
             for(String[] m:msgs)items.put(new org.json.JSONArray().put(m[0]).put(m[1]));
             data.put("messages",items).put("when",System.currentTimeMillis());
-            prefs.edit().putString(chatId,data.toString()).apply();dirty=false;
+            chats.put(chatId,data.toString());dirty=false;
         }catch(Exception e){notice("Could not save chat.");}
     }
     String title(org.json.JSONObject c){
@@ -805,7 +806,7 @@ public class Main extends Activity {
     java.util.List<String> chatKeys(){
         java.util.List<String> result=new java.util.ArrayList<>();
         java.util.Map<String,org.json.JSONObject> meta=new java.util.HashMap<>();
-        for(String key:prefs.getAll().keySet())if(key.startsWith("chat.")){result.add(key);meta.put(key,parseChat(prefs.getString(key,"{}")));}
+        for(String key:chats.snapshot().keySet())if(key.startsWith("chat.")){result.add(key);meta.put(key,parseChat(chats.get(key,"{}")));}
         result.sort((a,b)->{
             org.json.JSONObject x=meta.get(a),y=meta.get(b);
             int pin=Boolean.compare(y.optBoolean("pin"),x.optBoolean("pin"));
@@ -832,13 +833,13 @@ public class Main extends Activity {
         p.add(R.drawable.ic_chat_bubble_outline,"Open",title(c),false,()->loadChat(key,c));
         p.add(R.drawable.ic_edit,"Rename chat","",false,()->renameChat(key,true));
         p.add(R.drawable.ic_check,c.optBoolean("pin")?"Unpin":"Pin","",false,()->{
-            try{c.put("pin",!c.optBoolean("pin"));prefs.edit().putString(key,c.toString()).apply();drawer();}catch(Exception e){notice("Unable to update");}
+            try{c.put("pin",!c.optBoolean("pin"));chats.put(key,c.toString());drawer();}catch(Exception e){notice("Unable to update");}
         });
         p.add(R.drawable.ic_download,"Export Markdown","Unencrypted text",false,()->writeDocument(22,Archive.markdown(c),"Aether-chat.md"));
         p.add(R.drawable.ic_close,"Delete chat","",false,()->builder().setMessage("Delete this conversation from this device?")
             .setNegativeButton("Keep",null).setPositiveButton("Delete",(d,i)->{
                 if(key.equals(chatId)){dirty=false;clear();}
-                prefs.edit().remove(key).apply();drawer();
+                chats.remove(key);drawer();
             }).show());
         p.show();
     }
@@ -853,11 +854,11 @@ public class Main extends Activity {
         s.block("Local memory is added to on-device prompts only. It is never added to an API request.");
         EditText note=s.field("Notes for local chat",false);note.setSingleLine(false);note.setMaxLines(6);
         note.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(512)});
-        note.setText(prefs.getString("memory",""));
-        s.item("Save memory",()->{prefs.edit().putString("memory",note.getText().toString()).apply();notice("Local memory saved");});
+        note.setText(chats.get("memory",""));
+        s.item("Save memory",()->{try{chats.put("memory",note.getText().toString());}catch(Exception e){notice("Could not encrypt memory");return;}notice("Local memory saved");});
         s.block("Save a plain JSON backup to a private device folder. It includes your name, memory, conversations and usage. It excludes keys and model files.");
         s.item("Export backup",()->{
-            try{writeDocument(21,Archive.export(prefs.getAll()),"Aether-backup.json");}catch(Exception e){notice("Could not create backup.");}
+            try{writeDocument(21,Archive.export(chats.snapshot()),"Aether-backup.json");}catch(Exception e){notice("Could not create backup.");}
         });
         s.item("Restore from device",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_LOCAL_ONLY,true),23));
         s.show();
@@ -880,7 +881,7 @@ public class Main extends Activity {
             runOnUiThread(()->{if(!stop)builder().setTitle("Merge this backup?")
                 .setMessage("Matching chats, name, local memory and usage totals will be overwritten. Other chats stay on this device.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Merge",(d,i)->{
-                    var edit=prefs.edit();var keys=data.keys();while(keys.hasNext()){String k=keys.next();edit.putString(k,data.optString(k));}
+                    var edit=prefs.edit();var keys=data.keys();while(keys.hasNext()){String k=keys.next();if(ChatStore.accepts(k)){try{chats.put(k,data.optString(k));}catch(Exception e){notice("Restore incomplete");return;}}else edit.putString(k,data.optString(k));}
                     edit.apply();refreshIdentity();clear();notice("Backup restored");
                 }).show();});
             return "Backup checked";
@@ -1218,7 +1219,7 @@ public class Main extends Activity {
         int shown=0;
         for(String key:keys){
             if(++shown>50){p.note("+"+(keys.size()-50)+" older chats stay saved on this device.");break;}
-            org.json.JSONObject c=parseChat(prefs.getString(key,"{}"));
+            org.json.JSONObject c=parseChat(chats.get(key,"{}"));
             LinearLayout row=line();
             flex(row,entry(R.drawable.ic_chat_bubble_outline,title(c),
                 (c.optBoolean("pin")?"Pinned  ·  ":"")+android.text.format.DateUtils.getRelativeTimeSpanString(c.optLong("when")),
@@ -1709,9 +1710,10 @@ public class Main extends Activity {
         super.onCreate(state);Web.route=0;
         regular=new Typeface.Builder(getAssets(),"Manrope.ttf").setFontVariationSettings("'wght' 500").build();
         bold=new Typeface.Builder(getAssets(),"Manrope.ttf").setFontVariationSettings("'wght' 690").build();
-        prefs=getSharedPreferences("local",MODE_PRIVATE);vault=new CredentialVault(this);initLogs();
+        prefs=getSharedPreferences("local",MODE_PRIVATE);chats=new ChatStore(this,prefs);vault=new CredentialVault(this);initLogs();
         level=prefs.getInt("effort",1);routes=new Routes(this);
         palette();loadAvatar();layout();switchTab(0);clear();
+        worker.execute(()->{if(!chats.load())runOnUiThread(()->notice("Some chats could not be unlocked or migrated. Original files kept."));});
         if(Transfer.running)Transfer.pause();
         if("downloads".equals(getIntent().getAction()))downloads();
     }
@@ -1920,7 +1922,7 @@ public class Main extends Activity {
             int limit=Prompt.thinking(name)?budgets[level]:0;
             int[] config=parameters(name);
             stats=new int[3];
-            String prompt=Catalog.lite(name)?"":Prompt.build(name,prefs.getString("memory",""),previous,previousAnswer,q,limit);
+            String prompt=Catalog.lite(name)?"":Prompt.build(name,chats.get("memory",""),previous,previousAnswer,q,limit);
             int threads=threadCount();
             if(prefs.getBoolean("dev.awake",false))getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             task("On device • "+threads+(threads==1?" thread":" threads"),()->{
@@ -1931,7 +1933,7 @@ public class Main extends Activity {
                 String err=useLite?lite.reply(this,q,config,threads):generate(model().getAbsolutePath(),prompt.getBytes(StandardCharsets.UTF_8),limit,stats,
                     config[0]/100f,config[1]/100f,config[2],config[3]/100f,config[4],threads);
                 if(!useLite&&!stop&&err!=null&&err.startsWith("Context full")&&!previousAnswer.isEmpty()){
-                    String shorter=Prompt.build(name,prefs.getString("memory",""),"","",q,limit);
+                    String shorter=Prompt.build(name,chats.get("memory",""),"","",q,limit);
                     err=generate(model().getAbsolutePath(),shorter.getBytes(StandardCharsets.UTF_8),limit,stats,
                         config[0]/100f,config[1]/100f,config[2],config[3]/100f,config[4],threads);
                 }
