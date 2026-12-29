@@ -1294,7 +1294,7 @@ public class Main extends Activity {
         s.block("Applies to the next local reply. More threads can increase heat and battery use. Compare reply times as well as CPU usage.");
         for(int i=1;i<=max;i++){
             int n=i;
-            s.link(R.drawable.ic_memory,n+(n==1?" thread":" threads"),n==max?"All available cores":n==4?"Default":"",
+            s.link(R.drawable.ic_memory,n+(n==1?" thread":" threads"),n==max?"All available cores":n==defaultThreads?"Default":"",
                 lavender,n==threadCount(),()->{
                     prefs.edit().putInt("dev.threads",n).apply();
                     meters[3].setText(n+" ▾");
@@ -1303,7 +1303,8 @@ public class Main extends Activity {
         }
         s.show();
     }
-    int threadCount(){return Math.max(1,Math.min(maxThreads(),prefs.getInt("dev.threads",4)));}
+    final int defaultThreads=DeviceCpu.fastCores();
+    int threadCount(){return Math.max(1,Math.min(maxThreads(),prefs.getInt("dev.threads",defaultThreads)));}
     boolean recording(){return prefs.getBoolean("dev.record",false);}
     int logLimit(){return prefs.getInt("dev.limit",200);}
     void initLogs(){
