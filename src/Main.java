@@ -32,7 +32,7 @@ public class Main extends Activity {
         int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         WindowInsetsController insets=w.getInsetsController();if(insets!=null)insets.setSystemBarsAppearance(theme==2?mask:0,mask);
     }
-    String nickname(){return prefs.getString("name","Local user");}
+    String nickname(){return prefs.getString("name",Build.MODEL);}
     String initials(){
         String n=nickname();return n.substring(0,n.offsetByCodePoints(0,1)).toUpperCase(java.util.Locale.ROOT);
     }
@@ -76,7 +76,7 @@ public class Main extends Activity {
         return "Battery    "+snapshot[0]+"    ·    "+snapshot[1]+"\nApp CPU    "+snapshot[2]+"    ·    GPU    "+snapshot[3]+"\nAvailable memory    "+snapshot[4];
     }
     protected void onResume(){super.onResume();sampling=true;root.removeCallbacks(sample);root.post(sample);}
-    protected void onPause(){sampling=false;root.removeCallbacks(sample);super.onPause();}
+    protected void onPause(){if(!busy)saveChat();sampling=false;root.removeCallbacks(sample);super.onPause();}
     void devices(){
         rail=row();rail.setPadding(0,0,0,0);
         for(int i=0;i<5;i++){
@@ -127,14 +127,15 @@ public class Main extends Activity {
         var p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(2),dp(4),dp(2),dp(4));v.addView(child,p);
     }
     void notice(String msg){status.setText(msg);status.setVisibility(msg.isEmpty()?View.GONE:View.VISIBLE);}
-    void bottom(){scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
+    final Runnable endScroll=()->scroll.fullScroll(View.FOCUS_DOWN);
+    void bottom(){scroll.removeCallbacks(endScroll);scroll.postOnAnimation(endScroll);}
     void decorateLabel(TextView t){
         var d=getDrawable(R.drawable.ic_auto_awesome).mutate();d.setTint(lavender);d.setBounds(0,0,dp(18),dp(18));
         t.setCompoundDrawablesRelative(d,null,null,null);t.setCompoundDrawablePadding(dp(7));
     }
     boolean welcome;
     TextView bubble(String name,String body){
-        feed.setGravity(Gravity.TOP);
+        dirty=true;feed.setGravity(Gravity.TOP);
         if(welcome){feed.removeAllViews();welcome=false;}
         TextView who=label(name,12,name.equals("YOU")?lavender:aqua);
         if(!name.equals("YOU"))decorateLabel(who);
@@ -151,6 +152,7 @@ public class Main extends Activity {
     }
     void clear(){
         if(busy)return;
+        saveChat();chatId="";dirty=false;
         if(remote!=null){remote.previous=remote.answer="";}
         switchTab(0);
         feed.removeAllViews(); history=last="";tokens=null;reply=null;input.setText("");
@@ -169,7 +171,7 @@ public class Main extends Activity {
         stage.addView(hello);
         TextView subtitle=label("What can I help with?",24,fg);
         subtitle.setGravity(Gravity.CENTER);subtitle.setPadding(0,dp(2),0,dp(24));stage.addView(subtitle);
-        LinearLayout actions=line();
+        LinearLayout actions=line();actions.setGravity(Gravity.CENTER);
         Button browse=chip(remote!=null?"Cloud model":model.exists()?"Models":"Add model",R.drawable.ic_memory,this::modelMenu);
         Button search=chip("Search",R.drawable.ic_search,()->{if(!busy){switchTab(1);if(mode==0)choose();else input.requestFocus();}});
         actions.addView(browse);actions.addView(new Space(this),dp(8),1);actions.addView(search);stage.addView(actions);
@@ -199,6 +201,7 @@ public class Main extends Activity {
         long[] v=new long[4];for(int i=0;i<4;i++)v[i]=Long.parseLong(parts[i]);return v;
     }
     class Sheet extends Dialog {
+        LinearLayout header;
         LinearLayout list=new LinearLayout(Main.this);
         Sheet(String title){
             super(Main.this,android.R.style.Theme_Material_NoActionBar);
@@ -210,8 +213,9 @@ public class Main extends Activity {
                 Insets a=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.ime()|WindowInsets.Type.displayCutout());
                 v.setPadding(a.left,a.top,a.right,a.bottom);return w;
             });
-            LinearLayout top=line();top.addView(command(R.drawable.ic_arrow_back,"Back",this::dismiss),dp(46),dp(46));
-            flex(top,heading(title,23));add(top);setOnShowListener(d->bars(getWindow()));
+            LinearLayout top=line();header=top;top.addView(command(R.drawable.ic_arrow_back,"Back",this::dismiss),dp(46),dp(46));
+            flex(top,heading(title,23));add(top);getWindow().setWindowAnimations(R.style.PanelMotion);
+            setOnShowListener(d->bars(getWindow()));
         }
         void caption(String text){
             TextView t=label(text,11,aqua);t.setLetterSpacing(.09f);t.setTypeface(bold);
@@ -238,13 +242,14 @@ public class Main extends Activity {
         }
     }
     void profile(){
-        Sheet s=new Sheet("Profile");
+        Sheet s=new Sheet("Profile");question(s,9);
         LinearLayout user=line();user.setPadding(dp(10),dp(10),dp(10),dp(10));user.setBackground(shape(panel,24));
         Button a=avatar();a.setOnClickListener(v->rename(s));user.addView(a,dp(50),dp(50));
         LinearLayout bio=stack(panel,0);bio.addView(heading(nickname(),19));
         bio.addView(label("On this device",13,muted));flex(user,bio);
         user.addView(button("Edit",()->rename(s)));s.add(user);
         s.link(R.drawable.ic_palette,"Appearance",themes[theme]+"  ·  Settings",lavender,false,this::settings);
+        s.link(R.drawable.ic_download,"Backup & memory","Manage your local data",aqua,false,this::backups);
         s.caption("TOKEN USAGE   /   ALL TIME");
         long[] sum=new long[4];
         java.util.Map<String,long[]> rows=new java.util.TreeMap<>();
@@ -336,7 +341,7 @@ public class Main extends Activity {
         Popup(String title,boolean side){
             super(Main.this,android.R.style.Theme_Material_Dialog_NoActionBar);
             Window w=getWindow();w.setBackgroundDrawableResource(android.R.color.transparent);
-            w.setGravity(side?Gravity.START:Gravity.BOTTOM);w.setDimAmount(.48f);
+            w.setWindowAnimations(side?R.style.DrawerMotion:R.style.TrayMotion);w.setGravity(side?Gravity.START:Gravity.BOTTOM);w.setDimAmount(.48f);
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             setCanceledOnTouchOutside(true);
             ScrollView body=new ScrollView(Main.this);body.setFillViewport(side);
@@ -353,8 +358,6 @@ public class Main extends Activity {
             setOnShowListener(d->{
                 int width=getResources().getDisplayMetrics().widthPixels;
                 w.setLayout(side?Math.min(dp(360),(int)(width*.86)):Math.min(width,dp(620)),side?-1:-2);
-                body.setTranslationX(side?-body.getWidth():0);body.setTranslationY(side?0:dp(64));
-                body.animate().translationX(0).translationY(0).setDuration(210).start();
             });
         }
         void add(int icon,String text,String desc,boolean picked,Runnable task){
@@ -362,27 +365,303 @@ public class Main extends Activity {
         }
         void section(String name){list.addView(label(name,12,aqua));}
     }
+    String chatId="",outbound="";
+    boolean dirty;
+    static org.json.JSONObject parseChat(String s){
+        try{return new org.json.JSONObject(s);}catch(Exception e){return new org.json.JSONObject();}
+    }
+    void saveChat(){
+        if(!dirty||welcome||feed.getChildCount()<2)return;
+        try{
+            if(chatId.isEmpty())chatId="chat."+java.util.UUID.randomUUID();
+            org.json.JSONObject data=parseChat(prefs.getString(chatId,"{}"));
+            org.json.JSONArray items=new org.json.JSONArray();
+            for(int i=0;i+1<feed.getChildCount();i+=2){
+                String who=((TextView)feed.getChildAt(i)).getText().toString();
+                String body=((TextView)feed.getChildAt(i+1)).getText().toString();
+                items.put(new org.json.JSONArray().put(who).put(body));
+            }
+            data.put("messages",items).put("when",System.currentTimeMillis());
+            prefs.edit().putString(chatId,data.toString()).apply();dirty=false;
+        }catch(Exception e){notice("Could not save chat.");}
+    }
+    String title(org.json.JSONObject c){
+        org.json.JSONArray r=c.optJSONArray("messages").optJSONArray(0);
+        String t=r.optString(0).equals("YOU")?r.optString(1):r.optString(0);
+        return t.replaceAll("\\s+"," ").substring(0,Math.min(56,t.replaceAll("\\s+"," ").length()));
+    }
+    java.util.List<String> chatKeys(){
+        java.util.List<String> result=new java.util.ArrayList<>();
+        java.util.Map<String,org.json.JSONObject> meta=new java.util.HashMap<>();
+        for(String key:prefs.getAll().keySet())if(key.startsWith("chat.")){result.add(key);meta.put(key,parseChat(prefs.getString(key,"{}")));}
+        result.sort((a,b)->{
+            org.json.JSONObject x=meta.get(a),y=meta.get(b);
+            int pin=Boolean.compare(y.optBoolean("pin"),x.optBoolean("pin"));
+            return pin!=0?pin:Long.compare(y.optLong("when"),x.optLong("when"));
+        });return result;
+    }
+    void chats(){
+        if(busy){notice("Stop the running task before opening another chat.");return;}
+        saveChat();Sheet s=new Sheet("Chat history");question(s,9);
+        java.util.List<String> keys=chatKeys();
+        if(keys.isEmpty())s.block("New conversations will appear here on this device.");
+        for(String key:keys){
+            org.json.JSONObject c=parseChat(prefs.getString(key,"{}"));
+            LinearLayout row=line();
+            flex(row,entry(R.drawable.ic_chat_bubble_outline,title(c),(c.optBoolean("pin")?"Pinned  ·  ":"")+android.text.format.DateUtils.getRelativeTimeSpanString(c.optLong("when")),lavender,key.equals(chatId),()->{s.dismiss();loadChat(key,c);}));
+            Button more=button("•••",()->{s.dismiss();manage(key,c);});more.setContentDescription("Chat options");row.addView(more);
+            s.add(row);
+        }s.show();
+    }
+    void loadChat(String key,org.json.JSONObject c){
+        clear();chatId=key;
+        org.json.JSONArray rows=c.optJSONArray("messages");
+        for(int i=0;i<rows.length();i++){
+            var r=rows.optJSONArray(i);bubble(r.optString(0),r.optString(1));
+        }
+        dirty=false;
+        if(remote==null&&rows.length()>=2){
+            var q=rows.optJSONArray(rows.length()-2);var a=rows.optJSONArray(rows.length()-1);
+            if(q.optString(0).equals("YOU")&&a.optString(0).equals("AETHER")&&a.optString(1).length()+q.optString(1).length()<3000)
+                history=turn("user",q.optString(1))+turn("assistant",a.optString(1));
+        }
+        notice(remote==null?"Chat restored":"Earlier messages stay on this device.");
+    }
+    void manage(String key,org.json.JSONObject c){
+        Popup p=new Popup("Chat options",false);
+        p.add(R.drawable.ic_chat_bubble_outline,"Open",title(c),false,()->loadChat(key,c));
+        p.add(R.drawable.ic_check,c.optBoolean("pin")?"Unpin":"Pin","",false,()->{
+            try{c.put("pin",!c.optBoolean("pin"));prefs.edit().putString(key,c.toString()).apply();chats();}catch(Exception e){notice("Unable to update");}
+        });
+        p.add(R.drawable.ic_download,"Export Markdown","Unencrypted text",false,()->writeDocument(22,Archive.markdown(c),"Aether-chat.md"));
+        p.add(R.drawable.ic_close,"Delete chat","",false,()->new AlertDialog.Builder(this).setMessage("Delete this conversation from this device?")
+            .setNegativeButton("Keep",null).setPositiveButton("Delete",(d,i)->{
+                if(key.equals(chatId)){dirty=false;clear();}
+                prefs.edit().remove(key).apply();chats();
+            }).show());
+        p.show();
+    }
+    void writeDocument(int code,String data,String name){
+        outbound=data;
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(code==22?"text/markdown":"application/json")
+            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY,true).putExtra(Intent.EXTRA_TITLE,name),code);
+    }
+    void backups(){
+        if(busy)return;
+        saveChat();Sheet s=new Sheet("Backup & memory");question(s,9);
+        s.block("Local memory is added to on-device prompts only. It is never added to an API request.");
+        EditText note=s.field("Notes for local chat",false);note.setSingleLine(false);note.setMaxLines(6);
+        note.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(512)});
+        note.setText(prefs.getString("memory",""));
+        s.item("Save memory",()->{prefs.edit().putString("memory",note.getText().toString()).apply();notice("Local memory saved");});
+        s.block("Save a plain JSON backup to a private device folder. It includes your name, memory, conversations and usage. It excludes keys and model files.");
+        s.item("Export backup",()->{
+            try{writeDocument(21,Archive.export(prefs.getAll()),"Aether-backup.json");}catch(Exception e){notice("Could not create backup.");}
+        });
+        s.item("Restore from device",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_LOCAL_ONLY,true),23));
+        s.show();
+    }
+    void documentResult(int id,Uri uri){
+        if(id!=23){
+            String data=outbound;outbound="";
+            if(data.isEmpty()){notice("Retry export");return;}
+            task("Saving…",()->{try(OutputStream o=getContentResolver().openOutputStream(uri,"wt")){o.write(data.getBytes(StandardCharsets.UTF_8));}return "Saved on device";});
+            return;
+        }
+        task("Checking backup…",()->{
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream in=getContentResolver().openInputStream(uri)){
+                byte[] buf=new byte[8192];for(int n;(n=in.read(buf))!=-1;){
+                    if(bytes.size()+n>32*1024*1024)throw new IOException("Backup exceeds 32 MB");bytes.write(buf,0,n);
+                }
+            }
+            var data=Archive.parse(bytes.toString("UTF-8"));
+            runOnUiThread(()->{if(!stop)new AlertDialog.Builder(this).setTitle("Merge this backup?")
+                .setMessage("Matching chats, name, local memory and usage totals will be overwritten. Other chats stay on this device.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Merge",(d,i)->{
+                    var edit=prefs.edit();var keys=data.keys();while(keys.hasNext()){String k=keys.next();edit.putString(k,data.optString(k));}
+                    edit.apply();identity.setText(initials());clear();notice("Backup restored");
+                }).show();});
+            return "Backup checked";
+        });
+    }
+    final String[] guideNames={"Cloudflare Tunnel","GitHub Codespaces","Kaggle Notebook","Gemini","Groq","Custom API","Tor","Tailscale","Models & downloads","History & memory","Web search","Offline mode"};
+    final String[] guides={
+        "1. Start an OpenAI-compatible API on your own computer. Check that /v1/models returns a model list.\n\n2. In Cloudflare Zero Trust, set up a tunnel, install its connector on that computer and publish a hostname pointing at your local server. Protect the hostname with an Access service policy.\n\n3. Enter the HTTPS hostname, model key if needed and Access service ID and secret. Do not paste your tunnel token.",
+        "1. Start a Codespace and run your inference server there. In Ports, forward the server port as Private.\n\n2. Copy the forwarded HTTPS URL ending in .app.github.dev. Use the temporary GITHUB_TOKEN belonging to that Codespace and, if needed, your server key.\n\n3. Fetch models. Keep the Codespace running while chatting. Restarted spaces may need fresh credentials.",
+        "1. Open a saved notebook on kaggle.com/code. Copy owner/notebook-slug from its address.\n\n2. Generate an API token in Kaggle account settings. Enter both values and check status.\n\n3. Return here for session controls. Run cells and stop compute in Kaggle. A T4 request can consume quota. Notebook job status does not verify an interactive GPU session.",
+        "Create an API key in Google AI Studio. Select HTTPS or Tor, enter your key here and fetch models. Pick a model supporting generateContent. For Google Search, select Gemini grounding in Search settings and use the Search tool. Google may charge for requests. Check account limits in AI Studio.",
+        "Create a key at console.groq.com/keys. Paste it and fetch models. Select a chat model. Other listed models may only support audio or another task. Remaining requests and tokens appear when Groq supplies rate-limit headers.",
+        "Use an OpenAI-compatible HTTPS base URL including the API prefix, for example https://api.example.org/v1. Enter a bearer key if required. Aether calls /models and /chat/completions. Only use endpoints you trust. A free tier depends on the provider.",
+        "In Network select Tor. Wait for circuit readiness. Tap Test Tor to check the exit. Restart if progress stalls. Tor only affects requests made by Aether and can be blocked by providers.",
+        "Install and sign in to Tailscale, approve Android VPN consent and select Connect. Choose an exit node there to route public web traffic. Choose HTTPS here. Verify routing in Tailscale before using sensitive services.",
+        "Choose HTTPS or Tor, open Models and select a download. Allow notifications for progress. Open Downloads to pause, resume or remove a partial file. If the server ignores resume, the file restarts. A SHA-256 check runs before installation.",
+        "New chat keeps earlier conversations. Open History and use the three dots to pin, export or delete a chat. In Profile, open Backup & memory. Backups are unencrypted. Use a private local folder and save your memory edits first.",
+        "Set a preferred provider in Settings. DuckDuckGo and Wikipedia use direct web requests. For Google grounding, first connect a Gemini model in Cloud. Search queries are sent to the chosen service. Grounding can be billed.",
+        "Tap the power icon to isolate Aether. This cancels web requests, pauses downloads, disconnects Tor, and forgets cloud credentials. Tap again to restore the last network route. It does not control Android, external browsers, file providers or other VPN apps."};
+    void help(int k){
+        Sheet s=new Sheet(k<0?"Help":guideNames[k]+" guide");
+        if(k<0){for(int i=0;i<guideNames.length;i++){int n=i;s.item(guideNames[i],()->help(n));}}
+        else{s.block(guides[k]);s.item("All help topics",()->help(-1));}
+        s.show();
+    }
+    void question(Sheet s,int k){
+        Button b=button("?",()->help(k));b.setContentDescription("Help for "+guideNames[k]);
+        s.header.addView(b,dp(42),dp(42));
+    }
+    void service(Sheet s,int i,String desc,int icon){
+        LinearLayout l=line();flex(l,entry(icon,guideNames[i],desc,lavender,remote!=null&&remote.kind==i,()->{s.dismiss();configure(i);}));
+        Button q=button("?",()->help(i));q.setContentDescription("Help for "+guideNames[i]);l.addView(q,dp(40),dp(42));s.add(l);
+    }
+    final String[] providers={"DuckDuckGo","Wikipedia","Gemini + Google Search"};
+    int provider(){return prefs.getInt("search",0);}
+    void searchChoice(){
+        Popup p=new Popup("Default search",false);
+        for(int i=0;i<3;i++){int k=i;p.add(R.drawable.ic_search,providers[i],i==2?"Gemini required • may incur charges":"",provider()==i,()->{
+            prefs.edit().putInt("search",k).apply();notice("Search • "+providers[k]);
+        });}p.show();
+    }
+    void suggestions(String html){
+        if(html.isEmpty()||mode==0)return;
+        try{
+            android.webkit.WebView w=new android.webkit.WebView(this);
+            var cfg=w.getSettings();cfg.setJavaScriptEnabled(false);cfg.setBlockNetworkLoads(true);
+            cfg.setAllowFileAccess(false);cfg.setAllowContentAccess(false);
+            w.setWebViewClient(new android.webkit.WebViewClient(){
+                public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest r){
+                    if(mode!=0&&r.hasGesture()&&"https".equals(r.getUrl().getScheme()))openBrowser(r.getUrl().toString());return true;
+                }
+            });
+            w.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
+            new AlertDialog.Builder(this).setTitle("Google Search suggestions").setView(w)
+                .setPositiveButton("Close",null).setOnDismissListener(d->w.destroy()).show();
+        }catch(RuntimeException e){notice("Search suggestions require Android WebView");}
+    }
+    void grounded(String q){
+        Cloud session=remote;
+        if(session==null||session.kind!=3){configure(3);return;}
+        if(!ready())return;
+        input.setText("");bubble("YOU",q);TextView result=bubble("GOOGLE SEARCH","Searching…");
+        web=new Web(mode,routes.port());
+        task("Gemini • Google Search",()->{
+            int[] usage=new int[3];
+            Cloud search=new Cloud(3,"",session.key,"","");search.model=session.model;search.ground=true;
+            try{
+                String text=search.send(web,q,usage);
+                account("Cloud · "+search.model,usage);
+                runOnUiThread(()->{if(!stop){last=text;result.setText(text);bottom();suggestions(search.suggestions);}});
+                return "Gemini • "+(usage[0]+usage[1]+usage[2])+" tokens";
+            }catch(Exception e){runOnUiThread(()->result.setText("Search stopped or unsupported. Check model and quota."));throw e;}
+        });
+    }
+    String notebookStatus="";
+    String quota="Provider has not reported remaining quota";
+    void pick(Cloud c){
+        if(mode==0||isDestroyed()||isFinishing())return;
+        Sheet s=new Sheet("Choose a model");question(s,c.kind);
+        s.block(Cloud.names[c.kind]+"   ·   "+c.models.size()+" models\n"+quota);
+        EditText filter=s.field("Filter models",false);
+        ListView results=new ListView(this);results.setDivider(null);
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,new java.util.ArrayList<>(c.models)){
+            public View getView(int i,View v,ViewGroup parent){
+                TextView t=(TextView)super.getView(i,v,parent);t.setTextColor(fg);t.setTypeface(regular);t.setTextSize(14);return t;
+            }
+        };
+        results.setAdapter(adapter);s.list.addView(results,-1,dp(360));
+        filter.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence t,int a,int b,int c){}
+            public void afterTextChanged(android.text.Editable e){}
+            public void onTextChanged(CharSequence t,int a,int b,int c){adapter.getFilter().filter(t);}
+        });
+        results.setOnItemClickListener((p,v,i,id)->{
+            if(mode==0||busy)return;
+            s.dismiss();c.model=adapter.getItem(i);remote=c;clear();notice(Cloud.names[c.kind]+" • "+remote.model);
+        });
+        s.show();
+    }
+    void downloads(){
+        Sheet s=new Sheet("Downloads");question(s,8);
+        TextView summary=s.block("");
+        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);s.add(progress);
+        Button toggle=button("",()->{});s.add(toggle);
+        Runnable refresh=new Runnable(){public void run(){
+            if(!s.isShowing())return;
+            int i=Transfer.current;boolean running=Transfer.running;
+            if(i<0){summary.setText("No active download");toggle.setVisibility(View.GONE);progress.setVisibility(View.GONE);}
+            else{
+                long bytes=Transfer.part(Main.this,i).length(),size=Long.parseLong(Catalog.ALL[i][1]);
+                if(Transfer.status.equals("Model installed"))bytes=size;
+                progress.setProgress((int)(bytes*100/size));
+                summary.setText(Catalog.ALL[i][0]+"\n"+Transfer.status+"\n"+bytes/1000000+" / "+size/1000000+" MB");
+                toggle.setVisibility(running||bytes<size?View.VISIBLE:View.GONE);toggle.setText(running?"Pause":"Resume");
+                toggle.setOnClickListener(v->{if(Transfer.running)Transfer.pause();else{s.dismiss();startTransfer(i);}});
+            }
+            summary.postDelayed(this,500);
+        }};
+        s.caption("ON DEVICE");s.block(model.exists()?current()+"  ·  "+model.length()/1000000+" MB":"No installed model");
+        for(int i=0;i<Catalog.ALL.length;i++){
+            int n=i;File file=Transfer.part(this,n);
+            if(!file.exists())continue;
+            s.item(Catalog.ALL[n][0]+"\n"+file.length()/1000000+" MB saved",()->{
+                if(Transfer.running){notice("Pause the active download first.");return;}
+                new AlertDialog.Builder(this).setTitle(Catalog.ALL[n][0]).setPositiveButton("Resume",(d,j)->startTransfer(n))
+                    .setNegativeButton("Keep",null).setNeutralButton("Delete partial",(d,j)->{file.delete();if(n==Transfer.current)Transfer.current=-1;downloads();}).show();
+            });
+        }
+        if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){
+            s.item("Enable download notifications",()->startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName())));
+        }
+        s.item("Browse models",this::models);s.show();refresh.run();
+    }
+    int awaiting=-1;
+    void startTransfer(int i){
+        if(Transfer.running||busy){notice("Pause the other task before resuming.");return;}if(!ready())return;
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0&&!prefs.getBoolean("asked",false)){
+            awaiting=i;prefs.edit().putBoolean("asked",true).apply();
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},77);return;
+        }
+        Transfer.begin(this,i);downloads();
+    }
+    public void onRequestPermissionsResult(int id,String[] permissions,int[] grants){
+        super.onRequestPermissionsResult(id,permissions,grants);
+        if(id==77&&awaiting>=0&&mode!=0){int i=awaiting;awaiting=-1;startTransfer(i);}
+    }
+    Button isolate;
+    int prior=1;
+    void isolation(){
+        if(mode==0){selectMode(prior);return;}
+        prior=mode;
+        if(web!=null){stop=true;web.cancel();}
+        Transfer.pause();selectMode(0);
+        Toast.makeText(this,"Offline • Aether requests blocked",Toast.LENGTH_SHORT).show();
+    }
     void drawer(){
         Popup p=new Popup("Aether",true);
-        p.add(R.drawable.ic_add,"New chat","Clear this conversation",false,this::clear);
+        p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
+        p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
+        p.add(R.drawable.ic_description,"Chat history","Pinned chats and recent conversations",false,this::chats);
         p.add(R.drawable.ic_chat_bubble_outline,"Current chat",remote==null?"On this device":remote.model,true,()->{});
         p.section("WORKSPACE");
+        p.add(R.drawable.ic_download,"Downloads",Transfer.running?Transfer.status:"Manage model transfers",false,this::downloads);
         p.add(R.drawable.ic_memory,"Models",model.exists()?current():"Browse or import",false,this::models);
         p.add(R.drawable.ic_hub,"Connections",modes[mode],false,this::choose);
         p.add(R.drawable.ic_tune,"Tools","Search, read and download",false,this::tools);
         p.section("PERSONAL");
         p.add(R.drawable.ic_person,"Profile & usage",nickname(),false,this::profile);
+        p.add(R.drawable.ic_description,"Help","Setup guides",false,()->help(-1));
         p.add(R.drawable.ic_settings,"Settings",themes[theme],false,this::settings);
         p.show();
     }
     void settings(){
-        Sheet s=new Sheet("Settings");s.caption("APPEARANCE");
+        Sheet s=new Sheet("Settings");question(s,10);s.caption("APPEARANCE");
         for(int i=0;i<themes.length;i++){int k=i;
             s.link(R.drawable.ic_palette,themes[i],new String[]{"Indigo dusk","Mint on evergreen","Soft daylight","Pure black"}[i],palettes[i][4],theme==i,()->{
                 if(busy){notice("Finish this task to change appearance.");return;}applyTheme(k);settings();
             });
         }
         s.caption("CHAT");
+        s.link(R.drawable.ic_search,"Search provider",providers[provider()],aqua,false,this::searchChoice);
+        s.link(R.drawable.ic_download,"Backup & memory","Save or restore on device",gold,false,this::backups);
         boolean live=prefs.getBoolean("meters",true);
         s.link(R.drawable.ic_insights,"Live device strip",live?"Shown in chat":"Hidden from chat",aqua,live,()->{
             prefs.edit().putBoolean("meters",!live).apply();rail.setVisibility(live?View.GONE:View.VISIBLE);settings();
@@ -391,14 +670,14 @@ public class Main extends Activity {
         s.link(R.drawable.ic_hub,"Connections",modes[mode],lavender,false,this::choose);
         s.link(R.drawable.ic_person,"Profile & token usage",nickname(),aqua,false,this::profile);
         s.caption("PRIVACY");
-        s.block("Chats live in memory. Screenshots are allowed. Cloud connections send new messages to the selected server. Credentials are cleared when you disconnect or Aether closes.");
-        s.item("Clear current chat",this::clear);s.caption("AETHER    /    0.4.0 ALPHA");s.show();
+        s.block("Chats are saved in private app storage. Screenshots are allowed. Cloud connections send new messages to the selected server. Credentials are cleared when you disconnect or Aether closes.");
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.5.0 ALPHA");s.show();
     }
     void tools(){
         if(busy)return;
         Popup p=new Popup("Tools",false);
         int[] icons={R.drawable.ic_chat_bubble_outline,R.drawable.ic_search,R.drawable.ic_language,R.drawable.ic_download};
-        String[] notes={"Message the selected model","DuckDuckGo or Wikipedia","Extract text from a web page","Save a direct HTTPS file"};
+        String[] notes={"Message the selected model",providers[provider()],"Extract text from a web page","Save a direct HTTPS file"};
         for(int i=0;i<4;i++){int k=i;
             p.add(icons[i],new String[]{"Chat","Search the web","Read a page","Download"}[i],notes[i],tab==i,()->{switchTab(k);if(k>0&&mode==0)choose();else input.requestFocus();});
         }
@@ -416,7 +695,12 @@ public class Main extends Activity {
         }p.show();
     }
     void selectMode(int i){
-        if(i==0){notebook=null;if(remote!=null){remote=null;switchTab(0);clear();}}
+        Web.route=i;
+        if(mode==2&&i==2)Transfer.pause();
+        if(mode!=i)Transfer.pause();
+        if(i==0){if(mode!=0)prior=mode;notebook=null;remote=null;quota="No quota reported";if(!busy)switchTab(0);}
+        isolate.setContentDescription(i==0?"Restore network":"Isolate Aether");
+        decorate(isolate,R.drawable.ic_power,0,i==0?gold:aqua);
         mode=i;network.setText(modes[i]);
         if(i==2){notice("Waiting for Tor. Web tools stay blocked until ready.");routes.start();}
         else{routes.disconnect();notice(i==0?"Web tools disabled":"HTTPS via Android’s active network");}
@@ -424,7 +708,7 @@ public class Main extends Activity {
     void choose(){connections(false);}
     void connections(boolean cloud){
         if(busy){notice("Finish or stop this task before changing connections.");return;}
-        Sheet s=new Sheet("Connections");
+        Sheet s=new Sheet("Connections");question(s,11);
         LinearLayout toggle=line();toggle.setBackground(shape(panel,26));
         for(int i=0;i<2;i++){
             boolean target=i==1;
@@ -438,10 +722,18 @@ public class Main extends Activity {
                 s.block(Cloud.names[remote.kind]+"   ·   "+remote.model+"\n"+remote.address);
                 s.link(R.drawable.ic_close,"Disconnect","Return to local chat and forget credentials",gold,false,()->{remote=null;switchTab(0);clear();});
             }
-            s.link(R.drawable.ic_cloud,"Cloudflare Tunnel","Use an existing HTTPS tunnel to your model server",gold,false,()->configure(0));
-            s.link(R.drawable.ic_memory,"GitHub Codespaces","Connect a forwarded model port",lavender,false,()->configure(1));
+            if(remote!=null){
+                s.block(quota);
+                s.item("Switch model",()->pick(remote));
+                s.item("Refresh model list",()->connect(remote));
+            }
+            service(s,3,"Google AI Studio key • Search grounding",R.drawable.ic_auto_awesome);
+            service(s,4,"Groq API key",R.drawable.ic_bolt);
+            service(s,5,"OpenAI-compatible base URL and key",R.drawable.ic_link);
+            service(s,0,"Your existing tunnel hostname",R.drawable.ic_cloud);
+            service(s,1,"Forwarded private port",R.drawable.ic_memory);
             s.caption("NOTEBOOKS");
-            s.link(R.drawable.ic_description,"Kaggle Notebook",notebook==null?"Check status or request a T4 session":notebook.address,aqua,false,()->configure(2));
+            service(s,2,notebook==null?"Connect a saved notebook":notebook.address,R.drawable.ic_description);
             s.block("Cloud chat sends new prompts and the previous cloud turn to your server. Local chat stays on the phone. Kaggle sessions run separately.");
             s.show();return;
         }
@@ -454,6 +746,7 @@ public class Main extends Activity {
         s.caption("AETHER NETWORK");
         s.link(R.drawable.ic_lock,"Offline","Disconnect cloud sessions and stop app requests",muted,mode==0,()->selectMode(0));
         s.link(R.drawable.ic_public,"HTTPS","Use Android’s active network",lavender,mode==1,()->selectMode(1));
+        s.item("?   Set up Tor",()->help(6));
         s.link(R.drawable.ic_hub,mode==2?"Restart Tor":"Tor network","Route Aether requests through built-in Tor",aqua,mode==2,()->selectMode(2));
         if(mode==2){
             s.item("Test Tor via check.torproject.org",()->{
@@ -469,7 +762,7 @@ public class Main extends Activity {
             s.item("Stop Tor and go offline",()->selectMode(0));
         }
         s.block("Changing away from Tor stops Aether’s Tor service. Other apps and Android file providers are outside this setting.");
-        s.caption("TAILSCALE    /    SYSTEM VPN");
+        s.caption("TAILSCALE    /    SYSTEM VPN");s.item("?   Set up Tailscale",()->help(7));
         s.block("Requires the Tailscale app. Connecting can replace another VPN. For web traffic, choose an exit node in Tailscale and HTTPS in Aether. Check routing in Tailscale.");
         s.link(R.drawable.ic_hub,"Tailscale",routes.installed()?"Open the Android app":"Install from Google Play",aqua,false,()->routes.tailscale(""));
         if(routes.installed()){
@@ -482,11 +775,11 @@ public class Main extends Activity {
         catch(ActivityNotFoundException e){notice("No browser available");}
     }
     void configure(int kind){
-        Sheet s=new Sheet(Cloud.names[kind]);
+        Sheet s=new Sheet(Cloud.names[kind]);question(s,kind);
         s.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         s.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if(kind==2&&notebook!=null){
-            Cloud connected=notebook;s.block(connected.address);
+            Cloud connected=notebook;s.block(notebookStatus);
             s.link(R.drawable.ic_language,"Open in Kaggle","Run cells or stop a session in your browser",aqua,false,()->openBrowser("https://www.kaggle.com/code/"+connected.address));
             s.item("Refresh notebook status",()->connect(connected));
             s.item("Request a T4 session",()->new AlertDialog.Builder(this).setTitle("Start a Kaggle session?")
@@ -497,40 +790,53 @@ public class Main extends Activity {
                 }).show());
             s.item("Forget notebook token",()->{notebook=null;notice("Notebook disconnected");});s.show();return;
         }
-        if(mode==0){s.block("Aether is offline. Select HTTPS or Tor first.");s.item("Network settings",this::choose);s.show();return;}
-        String[] help={"Use your existing HTTPS hostname. Run an OpenAI-compatible server behind the tunnel. Use Access service credentials, never a tunnel management token.",
-            "Start your model server in Codespaces. Paste its private forwarded URL and the GITHUB_TOKEN from that same Codespace.",
-            "Enter an existing notebook and Kaggle API token. Check its status first. Open it on Kaggle to run cells."};
-        s.block(help[kind]);s.caption(kind==2?"NOTEBOOK":"SERVER");
-        EditText url=s.field(kind==0?"https://ai.example.com/v1":kind==1?"https://…-8080.app.github.dev":"owner/notebook-slug",false);
-        EditText key=s.field(kind==0?"Model API key (optional)":kind==1?"Codespace GITHUB_TOKEN":"Kaggle API token",true);
+        if(mode==0){
+            s.block("Offline. No connection has been attempted.");
+            s.item("Enable HTTPS and continue",()->{selectMode(1);configure(kind);});
+            s.item("Set up Tor",this::choose);s.show();return;
+        }
+        s.block(guides[kind]);s.caption(kind==2?"NOTEBOOK":"SESSION CREDENTIALS");
+        EditText url=kind==3||kind==4?null:s.field(kind==0?"https://ai.example.com/v1":kind==1?"https://…-8080.app.github.dev":kind==2?"owner/notebook-slug":"https://api.example.com/v1",false);
+        EditText key=s.field(kind==0||kind==5?"Model API key (optional)":kind==1?"Codespace GITHUB_TOKEN":kind==2?"Kaggle API token":Cloud.names[kind]+" API key",true);
         EditText id=kind==0?s.field("Access client ID (optional)",true):null;
-        EditText secret=kind==2?null:s.field(kind==0?"Access client secret":"Model API key (optional)",true);
-        s.caption("THIS SESSION ONLY");
-        s.block("Only use endpoints you trust. Credentials stay in memory. Screenshots are disabled on this form.");
-        Button connect=button(kind==2?"Check notebook":"Check server & use first model",()->{
+        EditText secret=kind>1?null:s.field(kind==0?"Access client secret":"Model API key (optional)",true);
+        s.block("Keys stay in memory only. Screenshots are disabled here.");
+        if(kind==3)s.item("Google AI Studio • API keys",()->openBrowser("https://aistudio.google.com/apikey"));
+        if(kind==4)s.item("Groq • usage and limits",()->openBrowser("https://console.groq.com/settings/limits"));
+        TextView feedback=s.block("Ready • "+modes[mode]);
+        Button connect=button(kind==2?"Check notebook":"Fetch models",()->{
+            if(busy||!ready())return;
             try{
-                Cloud c=new Cloud(kind,url.getText().toString().trim(),key.getText().toString().trim(),
+                Cloud c=new Cloud(kind,url==null?"":url.getText().toString().trim(),key.getText().toString().trim(),
                     id==null?"":id.getText().toString().trim(),secret==null?"":secret.getText().toString().trim());
-                s.dismiss();connect(c);
-            }catch(IOException invalid){url.setError(invalid.getMessage());url.requestFocus();}
+                feedback.setText("Connecting to "+Cloud.names[kind]+"…");
+                verify(c,s,feedback);
+            }catch(Exception invalid){feedback.setText(invalid.getMessage());}
         });
         ripple(connect,lavender,24);connect.setTextColor(ink);s.add(connect);
         if(kind==1)s.item("Open GitHub Codespaces",()->openBrowser("https://github.com/codespaces"));
         if(kind==2)s.item("Open Kaggle notebooks",()->openBrowser("https://www.kaggle.com/code"));
         s.show();
     }
-    void connect(Cloud c){
-        if(!ready())return;
-        web=new Web(mode,routes.port());
+    void connect(Cloud c){verify(c,null,null);}
+    void verify(Cloud c,Sheet form,TextView feedback){
+        if(!ready()||busy)return;
+        Web request=new Web(mode,routes.port());web=request;
         task("Checking "+Cloud.names[c.kind]+"…",()->{
-            String info=c.check(web);
+            String info;
+            try{info=c.check(request);}
+            catch(Exception e){
+                String msg=e instanceof IOException?e.getMessage():"Unexpected response. Check your URL and key.";
+                runOnUiThread(()->{if(feedback!=null)feedback.setText(msg);});return msg;
+            }
             runOnUiThread(()->{
-                if(stop||isDestroyed())return;
-                if(c.kind==2)notebook=c;
-                else{remote=c;history=last="";input.setText("");feed.removeAllViews();switchTab(0);home();}
+                if(stop||mode==0||isDestroyed()||isFinishing()||(form!=null&&!form.isShowing()))return;
+                if(form!=null)form.dismiss();
+                quota=request.quota;
+                if(c.kind==2){notebook=c;notebookStatus=info;configure(2);}
+                else pick(c);
             });
-            return info;
+            return c.kind==2?info:c.models.size()+" models found";
         });
     }
     void cloudChat(String q){
@@ -541,7 +847,7 @@ public class Main extends Activity {
         task("Sending to "+session.address,()->{
             int[] usage=new int[3];
             try{
-                String answer=session.send(web,q,usage);
+                String answer=session.send(web,q,usage);quota=web.quota;
                 if(usage[0]>0)account("Cloud · "+session.model,usage);
                 runOnUiThread(()->{response.setText(answer);bottom();});
                 return session.model+"   ·   "+(usage[0]>0?(usage[0]+usage[1])+" tokens":"Cloud");
@@ -557,12 +863,12 @@ public class Main extends Activity {
     }
     void models(){
         if(busy)return;
-        Sheet s=new Sheet("Models");
+        Sheet s=new Sheet("Models");question(s,8);s.item("View downloads",this::downloads);
         s.caption("ACTIVE ON THIS DEVICE");
         s.block(model.exists()?current()+"   ·   "+model.length()/1000000+" MB":"No model installed");
         s.link(R.drawable.ic_memory,"Local GGUF","Import or remove a model",lavender,false,this::localModels);
         s.caption("HUGGING FACE    /    BARTOWSKI");
-        s.block("Select a Q4_K_M model. Installation replaces your current model after verification and clears this chat.");
+        s.block("Select a Q4_K_M model. Installation replaces your current model after verification.");
         for(String[] entry:Catalog.ALL)s.link(R.drawable.ic_download,entry[0].replace("Qwen_Qwen","Qwen"),Long.parseLong(entry[1])/1000000+" MB   ·   Q4_K_M",aqua,false,()->download(entry));
         s.show();
     }
@@ -572,21 +878,14 @@ public class Main extends Activity {
                 .setPositiveButton("Connections",(d,i)->choose()).setNegativeButton("Cancel",null).show();return;
         }
         if(!ready())return;
-        new AlertDialog.Builder(this).setTitle("Install "+entry[0]+"?").setMessage("Download from Hugging Face via "+modes[mode]+". Keep Aether open. The existing model will be replaced.")
+        new AlertDialog.Builder(this).setTitle("Install "+entry[0]+"?").setMessage("Download from Hugging Face via "+modes[mode]+". Use Downloads to pause or resume. The existing model will be replaced.")
         .setNegativeButton("Cancel",null).setPositiveButton("Install",(d,i)->{
             if(!ready())return;
-            web=new Web(mode,routes.port());
-            task("Importing…",()->{
-                File part=new File(getFilesDir(),"download.part");
-                try{
-                    web.model(entry,part,p->runOnUiThread(()->notice("Hugging Face    ·    "+p+"%    ·    "+entry[0])));
-                    if(stop||!part.renameTo(model))throw new IOException("Installation cancelled");
-                    prefs.edit().putString("model",entry[0]).apply();return "Imported";
-                }finally{part.delete();}
-            });
+            for(int n=0;n<Catalog.ALL.length;n++)if(Catalog.ALL[n]==entry)startTransfer(n);
         }).show();
     }
     void localModels(){
+        if(Transfer.running){notice("Pause the model download first.");return;}
         if(busy)return;
         new AlertDialog.Builder(this).setTitle("Local model").setMessage("One Qwen3 GGUF, up to 2.5 GB. Import replaces the previous copy and clears chat.")
         .setPositiveButton("Import",(d,i)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1))
@@ -595,14 +894,17 @@ public class Main extends Activity {
         }).show();
     }
     protected void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);Web.route=0;
         regular=new Typeface.Builder(getAssets(),"Manrope.ttf").setFontVariationSettings("'wght' 500").build();
         bold=new Typeface.Builder(getAssets(),"Manrope.ttf").setFontVariationSettings("'wght' 690").build();
         prefs=getSharedPreferences("local",MODE_PRIVATE);
         level=prefs.getInt("effort",1);routes=new Routes(this);
         model=new File(getFilesDir(),"local.gguf");
         palette();layout();switchTab(0);clear();
+        if(Transfer.running)Transfer.pause();
+        if("downloads".equals(getIntent().getAction()))downloads();
     }
+    protected void onNewIntent(Intent i){super.onNewIntent(i);if("downloads".equals(i.getAction()))downloads();}
     void layout(){
         getWindow().setDecorFitsSystemWindows(false);
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(ink);
@@ -618,6 +920,9 @@ public class Main extends Activity {
         flex(head,brand);
         network=button(modes[mode],this::choose);network.setTextSize(12);network.setTextColor(aqua);
         decorate(network,R.drawable.ic_hub,0,aqua);ripple(network,ink,20);head.addView(network);
+        isolate=button("",this::isolation);ripple(isolate,0,22);isolate.setPadding(dp(12),0,dp(10),0);
+        isolate.setContentDescription(mode==0?"Restore network":"Isolate Aether");
+        decorate(isolate,R.drawable.ic_power,0,mode==0?gold:aqua);head.addView(isolate,dp(43),dp(44));
         if(mode==2)network.setText(routes.port()>0?"Tor • On":"Tor …");
         identity=avatar();var av=new LinearLayout.LayoutParams(dp(38),dp(38));av.leftMargin=dp(5);av.rightMargin=dp(4);head.addView(identity,av);
         devices();rail.setVisibility(prefs.getBoolean("meters",true)?View.VISIBLE:View.GONE);
@@ -678,7 +983,7 @@ public class Main extends Activity {
             }
             String result=msg;
             runOnUiThread(()->{
-                busy=false;web=null;input.setEnabled(true);switchTab(tab);
+                saveChat();busy=false;web=null;input.setEnabled(true);switchTab(tab);
                 if(!stop&&title.equals("Importing…")&&result.equals("Imported"))clear();
                 notice(stop?"Stopped":result);
             });
@@ -707,7 +1012,8 @@ public class Main extends Activity {
             input.setText("");bubble("YOU",q);reply=bubble("AETHER","Loading…");tokens=new ByteArrayOutputStream();
             int limit=budgets[level];stats=new int[3];String name=current();
             String user=turn("user",q+(limit>0?" /think":" /no_think"));
-            String prompt=history+user+"<|im_start|>assistant\n<think>\n"+(limit>0?"":"\n</think>\n\n");
+            String memory=prefs.getString("memory","");
+            String prompt=(memory.isEmpty()?"":turn("system",memory))+history+user+"<|im_start|>assistant\n<think>\n"+(limit>0?"":"\n</think>\n\n");
             task("On device • 4 threads",()->{
                 String err=generate(model.getAbsolutePath(),prompt.getBytes(StandardCharsets.UTF_8),limit,stats);
                 account(name,stats);
@@ -720,7 +1026,7 @@ public class Main extends Activity {
         if(!ready())return;
         boolean search=tab==1;
         if(search){
-            new AlertDialog.Builder(this).setTitle("Send search via "+modes[mode]).setItems(new String[]{"DuckDuckGo","Wikipedia"},(d,i)->request(q,true,i==1)).show();
+            if(provider()==2)grounded(q);else request(q,true,provider()==1);
         }else request(q,false,false);
     }
     void request(String q,boolean search,boolean wiki){
@@ -755,6 +1061,8 @@ public class Main extends Activity {
         super.onActivityResult(id,code,data);
         if(code!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
+        if(id>=21&&id<=23){documentResult(id,uri);return;}
+        if(id==1&&Transfer.running){notice("Pause the model transfer first.");return;}
         if(id==1)task("Importing…",()->{
             File tmp=new File(getFilesDir(),"import.part");
             try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){
@@ -790,5 +1098,5 @@ public class Main extends Activity {
             });
         }
     }
-    protected void onDestroy(){telemetry.shutdownNow();routes.close();stop=true;Web w=web;if(w!=null)w.cancel();worker.shutdown();super.onDestroy();}
+    protected void onDestroy(){if(mode==2)Transfer.pause();telemetry.shutdownNow();routes.close();stop=true;Web w=web;if(w!=null)w.cancel();worker.shutdown();super.onDestroy();}
 }

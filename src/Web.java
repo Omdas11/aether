@@ -8,22 +8,37 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 
 final class Web implements Cloud.Transport {
+    static volatile int route=0;
+    private final int expected;
     private final OkHttpClient client;
     private volatile Call active;
-    private volatile boolean stopped;
+    volatile boolean stopped;
     Web(int mode){this(mode,0);}
-    Web(int mode,int port) {
+    Web(int mode,int port){this(mode,port,null);}
+    Web(int mode,int port,Interceptor transport) {
+        expected=mode;
         if(mode==2 && port<=0)throw new IllegalStateException("Tor is not ready");
         if(mode!=1 && mode!=2)throw new IllegalStateException("Choose HTTPS or proxy first.");
         Proxy route=mode==2?new Proxy(Proxy.Type.SOCKS,new InetSocketAddress("127.0.0.1",port)):Proxy.NO_PROXY;
-        client=new OkHttpClient.Builder().proxy(route).followRedirects(false)
+        OkHttpClient.Builder builder=new OkHttpClient.Builder().proxy(route).followRedirects(false);
+        builder.addInterceptor(chain->{
+            if(Web.route!=expected||stopped)throw new IOException("Network disabled or route changed");
+            return chain.proceed(chain.request());
+        });
+        if(transport!=null)builder.addInterceptor(transport);
+        client=builder
             .connectTimeout(mode==2?45:12,TimeUnit.SECONDS).retryOnConnectionFailure(false).readTimeout(35,TimeUnit.SECONDS).build();
     }
     void cancel(){stopped=true; Call c=active;if(c!=null)c.cancel();}
+    volatile String quota="No quota reported by this provider";
     public String api(Request request)throws IOException{
         active=client.newBuilder().readTimeout(150,TimeUnit.SECONDS).build().newCall(request);
         if(stopped)throw new IOException("Stopped");
         try(Response r=active.execute()){
+            String left=r.header("x-ratelimit-remaining-requests"),tokens=r.header("x-ratelimit-remaining-tokens");
+            if(left!=null||tokens!=null)quota="Remaining in provider window • "+(left==null?"—":left)+" requests / "+(tokens==null?"—":tokens)+" tokens";
+            if(r.code()==429)throw new IOException("Provider limit reached. Check your quota or retry later.");
+            if(r.code()==401||r.code()==403)throw new IOException("Access denied. Check the key and provider permissions.");
             if(r.isRedirect())throw new IOException("Sign-in or redirect required. Check endpoint credentials.");
             if(!r.isSuccessful())throw new IOException("HTTP "+r.code()+" • Check the server, path and credentials.");
             String body=r.peekBody(1048577).string();
@@ -38,7 +53,7 @@ final class Web implements Cloud.Transport {
         return u;
     }
     void get(String link, OutputStream out,long limit) throws IOException {
-        active=client.newCall(new Request.Builder().url(check(link)).header("User-Agent","Aether/0.4 Android").build());
+        active=client.newCall(new Request.Builder().url(check(link)).header("User-Agent","Aether/0.5 Android").build());
         if(stopped)throw new IOException("Cancelled");
         try(Response r=active.execute()){
             if(!r.isSuccessful())throw new IOException("HTTP "+r.code()+" • Use a direct link. Redirects are disabled.");
@@ -57,34 +72,50 @@ final class Web implements Cloud.Transport {
         return u.isHttps() && u.port()==443 && u.username().isEmpty() && u.password().isEmpty()
             && (h.equals("huggingface.co")||h.endsWith(".huggingface.co")||h.endsWith(".hf.co"));
     }
+    static boolean resumeAllowed(int status,long offset,String range,long size)throws IOException{
+        if(status==200)return false;
+        if(status==206&&("bytes "+offset+"-"+(size-1)+"/"+size).equals(range))return true;
+        throw new IOException("Invalid range or download error • HTTP "+status);
+    }
+    void verify(File target,String[] entry)throws Exception{
+        var digest=java.security.MessageDigest.getInstance("SHA-256");
+        try(InputStream in=new FileInputStream(target)){
+            byte[] buf=new byte[262144];
+            for(int n;(n=in.read(buf))!=-1;){
+                if(stopped)throw new IOException("Paused");
+                digest.update(buf,0,n);
+            }
+        }
+        if(!String.format("%064x",new java.math.BigInteger(1,digest.digest())).equals(entry[2])){
+            target.delete();throw new IOException("Checksum mismatch. Re-download required.");
+        }
+    }
     void model(String[] entry,File target,java.util.function.IntConsumer progress)throws Exception{
-        HttpUrl url=check(entry[3]);
-        long size=Long.parseLong(entry[1]);
-        if(target.getParentFile().getUsableSpace()<size+64000000)throw new IOException("Free more storage first.");
+        HttpUrl url=check(entry[3]);long size=Long.parseLong(entry[1]),offset=target.length();
+        if(offset>size){target.delete();offset=0;}
+        if(offset==size){verify(target,entry);return;}
+        if(target.getParentFile().getUsableSpace()<size-offset+64000000)throw new IOException("Free more storage first.");
         for(int hop=0;hop<6;hop++){
             if(url==null||!allowed(url))throw new IOException("Unexpected model host");
-            active=client.newCall(new Request.Builder().url(url).header("Accept-Encoding","identity").build());
-            if(stopped) throw new IOException("Stopped");
+            Request.Builder b=new Request.Builder().url(url).header("Accept-Encoding","identity");
+            if(offset>0)b.header("Range","bytes="+offset+"-");
+            active=client.newCall(b.build());
+            if(stopped)throw new IOException("Paused");
             try(Response r=active.execute()){
-                if(r.isRedirect()&&r.header("Location")!=null){
-                    url=url.resolve(r.header("Location"));continue;
-                }
-                if(r.code()!=200)throw new IOException("Hugging Face returned "+r.code());
-                var digest=java.security.MessageDigest.getInstance("SHA-256");
-                try(FileOutputStream out=new FileOutputStream(target)){
+                if(r.isRedirect()&&r.header("Location")!=null){url=url.resolve(r.header("Location"));continue;}
+                boolean append=resumeAllowed(r.code(),offset,r.header("Content-Range"),size);
+                try(FileOutputStream out=new FileOutputStream(target,append)){
                     InputStream in=r.body().byteStream();byte[] buf=new byte[131072];
-                    long total=0;int pct=-1;
+                    long total=append?offset:0;int pct=-1;
                     for(int n;(n=in.read(buf))!=-1;){
                         if(stopped||(total+=n)>size)throw new IOException("Transfer interrupted");
-                        digest.update(buf,0,n);out.write(buf,0,n);
+                        out.write(buf,0,n);
                         int next=(int)(100*total/size);
                         if(next!=pct)progress.accept(pct=next);
                     }
                     if(total!=size)throw new IOException("Incomplete download");
                 }
-                String hex=String.format("%064x",new java.math.BigInteger(1,digest.digest()));
-                if(!hex.equals(entry[2]))throw new IOException("Checksum mismatch. Model discarded.");
-                return;
+                verify(target,entry);return;
             }
         }
         throw new IOException("Too many redirects");

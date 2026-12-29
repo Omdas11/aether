@@ -94,7 +94,7 @@ final class Routes {
         }catch(RuntimeException ignored){}
         fail("service unavailable");
     }
-    private void cancelWeb(){if(app.web!=null)app.web.cancel();}
+    private void cancelWeb(){Transfer.pause();if(app.web!=null)app.web.cancel();}
     private void fail(String why){cancelWeb();disconnect();show("Retry Tor in Connections • "+why);}
     void disconnect(){
         ui.removeCallbacks(tick);

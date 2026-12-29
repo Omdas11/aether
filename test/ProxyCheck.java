@@ -7,6 +7,7 @@ import java.util.concurrent.*;
 
 public class ProxyCheck {
     public static void main(String[] args)throws Exception{
+        Web.route=2;
         try(ServerSocket server=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){
             server.setSoTimeout(4000);
             CompletableFuture<String> observed=CompletableFuture.supplyAsync(()->{
