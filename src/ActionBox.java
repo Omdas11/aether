@@ -67,7 +67,7 @@ final class ActionBox {
         }
         ScrollView scroll=new ScrollView(a);scroll.addView(content);
         dialog.setContentView(scroll);
-        Window w=dialog.getWindow();w.setBackgroundDrawableResource(android.R.color.transparent);
+        Window w=dialog.getWindow();a.protect(w);w.setBackgroundDrawableResource(android.R.color.transparent);
         w.setDimAmount(.55f);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         dialog.show();
         w.setLayout(Math.min(a.dp(440),a.getWindowManager().getCurrentWindowMetrics().getBounds().width()-a.dp(32)),-2);

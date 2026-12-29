@@ -100,7 +100,10 @@ public class Main extends Activity {
     }
     void copyText(String text,String done){
         var clip=getSystemService(ClipboardManager.class);
-        clip.setPrimaryClip(ClipData.newPlainText("Aether",text));
+        ClipData item=ClipData.newPlainText("Aether",text);
+        PersistableBundle flags=new PersistableBundle();
+        flags.putBoolean("android.content.extra.IS_SENSITIVE",true);
+        item.getDescription().setExtras(flags);clip.setPrimaryClip(item);
         notice(done);
     }
     Button identity;
@@ -395,7 +398,7 @@ public class Main extends Activity {
         LinearLayout header;
         LinearLayout list=new LinearLayout(Main.this);
         Sheet(String title){
-            super(Main.this,android.R.style.Theme_Material_NoActionBar);
+            super(Main.this,android.R.style.Theme_Material_NoActionBar);protect(getWindow());
             list.setOrientation(LinearLayout.VERTICAL);list.setBackgroundColor(ink);
             list.setPadding(dp(16),dp(12),dp(16),dp(40));
             ScrollView view=new ScrollView(Main.this);view.setBackgroundColor(ink);view.addView(list);
@@ -617,7 +620,7 @@ public class Main extends Activity {
     class Popup extends Dialog {
         LinearLayout list;
         Popup(String title,boolean side){
-            super(Main.this,android.R.style.Theme_Material_Dialog_NoActionBar);
+            super(Main.this,android.R.style.Theme_Material_Dialog_NoActionBar);protect(getWindow());
             Window w=getWindow();w.setBackgroundDrawableResource(android.R.color.transparent);
             w.setWindowAnimations(side?R.style.DrawerMotion:R.style.TrayMotion);w.setGravity(side?Gravity.START:Gravity.BOTTOM);w.setDimAmount(.48f);
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -1301,7 +1304,7 @@ public class Main extends Activity {
         s.show();
     }
     int threadCount(){return Math.max(1,Math.min(maxThreads(),prefs.getInt("dev.threads",4)));}
-    boolean recording(){return prefs.getBoolean("dev.record",true);}
+    boolean recording(){return prefs.getBoolean("dev.record",false);}
     int logLimit(){return prefs.getInt("dev.limit",200);}
     void initLogs(){
         if(logs==null){
@@ -1325,7 +1328,7 @@ public class Main extends Activity {
         Sheet s=new Sheet("Developer");
         s.link(R.drawable.ic_description,"Live logs",logs.count()+" events on this device",aqua,false,this::liveLogs);
         s.caption("DIAGNOSTICS");
-        devToggle(s,"dev.record","Record events","Keep app, model and cloud events on this device.",true);
+        devToggle(s,"dev.record","Record events","Keep app, model and cloud events on this device.",false);
         devToggle(s,"dev.verbose","Detailed generation logs","Include first response time and progress every 32 output tokens.",false);
         s.item("Log capacity\nKeep the latest "+logLimit()+" events",()->{
             int[] sizes={50,200,500};
@@ -1382,6 +1385,10 @@ public class Main extends Activity {
         s.show();viewer.run();
     }
     final TorPanel torPanel=new TorPanel(this);
+    void protect(Window w){
+        if(prefs.getBoolean("secureScreen",true))w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }
     void settings(){
         Sheet s=new Sheet("Settings");question(s,10);
         s.link(R.drawable.ic_language,"Tor / Privacy","Private reader, proxy and approved domains",lavender,false,torPanel::settings);
@@ -1419,7 +1426,12 @@ public class Main extends Activity {
         s.link(R.drawable.ic_download,"Backup & memory","Save or restore on device",gold,false,this::backups);
         s.link(R.drawable.ic_tune,"Developer","Live logs and local inference",aqua,false,this::developer);
         s.caption("PRIVACY");
-        s.block("Regular chats are saved on this device and allow screenshots. The private Tor reader blocks screenshots and clears its session when closed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
+        Switch privacy=new Switch(this);privacy.setText("Block screenshots and recents preview");privacy.setTextColor(fg);
+        privacy.setChecked(prefs.getBoolean("secureScreen",true));
+        privacy.setOnCheckedChangeListener((v,on)->{
+            prefs.edit().putBoolean("secureScreen",on).apply();protect(getWindow());protect(s.getWindow());
+        });s.add(privacy);
+        s.block("Regular chats are saved on this device. The private Tor reader blocks screenshots and clears its session when closed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
         s.item("Start new chat",this::clear);s.caption("AETHER    /    0.14.1 PREVIEW");s.show();
     }
     void tools(){
@@ -1741,7 +1753,9 @@ public class Main extends Activity {
         super.onCreate(state);Web.route=0;
         regular=new Typeface.Builder(getAssets(),"Manrope.ttf").setFontVariationSettings("'wght' 500").build();
         bold=new Typeface.Builder(getAssets(),"Manrope.ttf").setFontVariationSettings("'wght' 690").build();
-        prefs=getSharedPreferences("local",MODE_PRIVATE);chats=new ChatStore(this,prefs);vault=new CredentialVault(this);initLogs();
+        prefs=getSharedPreferences("local",MODE_PRIVATE);chats=new ChatStore(this,prefs);vault=new CredentialVault(this);protect(getWindow());initLogs();
+        File[] leftovers=getCacheDir().listFiles(f->f.isFile()&&f.getName().endsWith(".part"));
+        if(leftovers!=null)for(File f:leftovers)f.delete();
         level=prefs.getInt("effort",1);routes=new Routes(this);
         palette();loadAvatar();layout();switchTab(0);clear();
         worker.execute(()->{if(!chats.load())runOnUiThread(()->notice("Some chats could not be unlocked or migrated. Original files kept."));});
