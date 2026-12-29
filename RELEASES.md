@@ -1,3 +1,11 @@
+## Aether 0.14.1 Preview · Android 12+ · ARM64
+
+[Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.14.1-preview/dist/Aether-0.14.1-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.14.1-preview/dist/Aether-0.14.1-preview.apk.sha256)
+
+Install over Preview 0.14.0 or 0.13.1. The new adaptive launcher icon pairs a mint A and two stars with a deep green background. Android 13+ launchers that support themed icons can use the monochrome mark.
+
+Includes the Chromium private browser from 0.14.0. Android System WebView renders reconstructed pages and inline links. Scripts, remote images, forms and downloads stay disabled. Host and mock proxy tests passed for the browser. Device checks for rendering, launcher masks and live Tor are pending.
+
 ## Aether 0.14.0 Preview · Android 12+ · ARM64
 
 [Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.14.0-preview/dist/Aether-0.14.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.14.0-preview/dist/Aether-0.14.0-preview.apk.sha256)

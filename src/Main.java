@@ -1209,7 +1209,7 @@ public class Main extends Activity {
     void drawer(){
         if(!busy)saveChat();
         Popup p=new Popup("Aether",true);
-        p.note("Preview 0.14.0");
+        p.note("Preview 0.14.1");
         p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
         p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
         p.section("CHATS");
@@ -1308,7 +1308,7 @@ public class Main extends Activity {
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
         s.caption("RUNTIME");
-        s.block("Aether 0.14.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.14.1 Preview  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1388,7 +1388,7 @@ public class Main extends Activity {
         s.link(R.drawable.ic_tune,"Developer","Live logs and local inference",aqua,false,this::developer);
         s.caption("PRIVACY");
         s.block("Regular chats are saved on this device and allow screenshots. The private Tor reader blocks screenshots and clears its session when closed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.14.0 PREVIEW");s.show();
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.14.1 PREVIEW");s.show();
     }
     void tools(){
         if(busy)return;
