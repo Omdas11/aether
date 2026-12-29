@@ -1,3 +1,16 @@
+## Aether 0.11.0 Preview · Android 12+ · ARM64
+
+[Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.11.0-preview/dist/Aether-0.11.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.11.0-preview/dist/Aether-0.11.0-preview.apk.sha256)
+
+Install over Preview 0.10.1. Enter each provider key once after updating. Older versions never saved keys.
+
+- Remember one encrypted connection per provider across restarts, including custom endpoints. Android Keystore protects the encryption keys. Saved connections stay out of backups.
+- Aether starts offline. Enable your network route and select a saved provider to reconnect. Temporary tokens can still expire.
+- Uncheck **Remember on this device** for a temporary session. Disconnect keeps saved credentials. Use **Replace credentials** to update them or **Forget saved connection** to remove them.
+- A successful model list or notebook check saves the connection. Fallback lists require one successful chat reply first.
+
+Host tests passed for all 11 connection types, including encrypted round trips, provider isolation and tamper rejection. Android Keystore and restart behavior still need on-device testing.
+
 ## Aether 0.10.1 Preview · Android 12+ · ARM64
 
 [Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.10.1-preview/dist/Aether-0.10.1-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.10.1-preview/dist/Aether-0.10.1-preview.apk.sha256)

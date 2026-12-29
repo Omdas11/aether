@@ -901,7 +901,7 @@ public class Main extends Activity {
         "Choose HTTPS or Tor, open Models and select a download. Allow notifications for progress. Open Downloads to pause, resume or remove a partial file. If the server ignores resume, the file restarts. A SHA-256 check runs before installation.",
         "New chat keeps earlier conversations. Saved chats live in the left menu; use the three dots beside a chat to pin, export or delete it. In Profile, open Backup & memory. Backups are unencrypted. Use a private local folder and save your memory edits first.",
         "Set a preferred provider in Settings. DuckDuckGo and Wikipedia use direct web requests. For Google grounding, first connect a Gemini model in Cloud. Search queries are sent to the chosen service. Grounding can be billed.",
-        "Tap the power icon to isolate Aether. This cancels web requests, pauses downloads, disconnects Tor, and forgets cloud credentials. Tap again to restore the last network route. It does not control Android, external browsers, file providers or other VPN apps.",
+        "Tap the power icon to isolate Aether. This cancels web requests, pauses downloads, disconnects Tor, and disconnects cloud sessions without erasing saved keys. Tap again to restore the last network route. It does not control Android, external browsers, file providers or other VPN apps.",
         "Create a free account at openrouter.ai and an API key in Settings, Keys. No card is needed for free models. Aether lists only $0 models: ids ending in :free plus the openrouter/free auto-router, which picks a free model per request. Check your account for current limits. Free models rotate; failed calls count toward the daily cap.",
         "Create an account at cloud.sambanova.ai and an API key. Stay on the Free tier by not linking a payment method: linking one switches the account to paid Developer billing. Check the current allowance for each model in your console. All SambaCloud models are Preview, for evaluation only, and can be removed at short notice.",
         "Create an account at console.mistral.ai, choose the free Experiment plan and create an API key. No card is required; phone verification may apply. The plan carries a monthly free allowance. Check Mistral's data controls and opt out of training on your data if you do not want free-tier prompts used to improve models.",
@@ -919,7 +919,7 @@ public class Main extends Activity {
     }
     void service(Sheet s,int i){
         LinearLayout l=line();
-        flex(l,entry(providerIcons[i],Cloud.names[i],providerNotes[i],lavender,
+        flex(l,entry(providerIcons[i],Cloud.names[i],providerNote(i),lavender,
             remote!=null&&remote.kind==i,()->{s.dismiss();configure(i);}));
         Button q=button("?",()->help(guideFor(i)));
         q.setContentDescription("Help for "+Cloud.names[i]);l.addView(q,dp(40),dp(42));s.add(l);
@@ -1040,6 +1040,7 @@ public class Main extends Activity {
     void pick(Cloud c){
         if(mode==0||isDestroyed()||isFinishing()||c==null)return;
         Sheet s=new Sheet("Choose a model");question(s,guideFor(c.kind));
+        if(c.rememberAfterReply)s.block("Fallback models. Credentials will be saved after the first successful reply.");
         int count=0;
         for(String m:c.models)if(Quota.free(c.kind,m))count++;
         s.block(Cloud.names[c.kind]+"   ·   "+c.models.size()+" models   ·   "+count+" listed free\n"
@@ -1196,7 +1197,7 @@ public class Main extends Activity {
     void drawer(){
         if(!busy)saveChat();
         Popup p=new Popup("Aether",true);
-        p.note("Preview 0.10.1");
+        p.note("Preview 0.11.0");
         p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
         p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
         p.section("CHATS");
@@ -1285,7 +1286,7 @@ public class Main extends Activity {
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
         s.caption("RUNTIME");
-        s.block("Aether 0.10.1 Preview  ·  Android "+Build.VERSION.RELEASE+"\nllama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.11.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nllama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1362,8 +1363,8 @@ public class Main extends Activity {
         s.link(R.drawable.ic_download,"Backup & memory","Save or restore on device",gold,false,this::backups);
         s.link(R.drawable.ic_tune,"Developer","Live logs and local inference",aqua,false,this::developer);
         s.caption("PRIVACY");
-        s.block("Chats are saved in private app storage. Screenshots are allowed. Cloud connections send new messages to the selected server. Credentials are cleared when you disconnect or Aether closes.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.10.1 PREVIEW");s.show();
+        s.block("Chats are saved in private app storage. Screenshots are allowed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.11.0 PREVIEW");s.show();
     }
     void tools(){
         if(busy)return;
@@ -1413,7 +1414,7 @@ public class Main extends Activity {
             s.caption("CONNECTED");
             if(remote!=null){
                 s.block(Cloud.names[remote.kind]+"   ·   "+remote.model+"\n"+remote.address);
-                s.link(R.drawable.ic_close,"Disconnect","Forget credentials, keep this chat on device",gold,false,()->{remote=null;switchTab(0);notice("Disconnected • local model active");});
+                s.link(R.drawable.ic_close,"Disconnect","End session and keep saved credentials",gold,false,()->{remote=null;switchTab(0);notice("Disconnected • local model active");});
             }
             if(remote!=null){
                 s.block(quotaByKind.getOrDefault(remote.kind,"Remaining quota unknown"));s.item("Provider limits",this::limits);
@@ -1466,11 +1467,31 @@ public class Main extends Activity {
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
         catch(ActivityNotFoundException e){notice("No browser available");}
     }
-    void configure(int kind){
+    CredentialVault vault;
+    String providerNote(int kind){
+        return vault.saved(kind)?"Saved on this device  ·  "+providerNotes[kind]:providerNotes[kind];
+    }
+    void forgetProvider(int kind){
+        builder().setTitle("Forget "+Cloud.names[kind]+"?")
+            .setMessage("Remove this connection from this device and disconnect it. This does not revoke the key or stop remote jobs.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,i)->{
+                if(busy){notice("Finish the current task first.");return;}
+                if(remote!=null&&remote.kind==kind){remote=null;routerBudget="";switchTab(0);}
+                if(kind==2){notebook=null;notebookStatus="";}
+                quotaByKind.remove(kind);
+                task("Removing credentials…",()->{
+                    try{vault.forget(kind);return "Saved connection removed";}
+                    catch(Exception e){return "Could not remove the saved connection. Try again.";}
+                });
+            }).show();
+    }
+    void configure(int kind){configure(kind,false);}
+    void configure(int kind,boolean replace){
+        boolean saved=vault.saved(kind);
         Sheet s=new Sheet(Cloud.names[kind]);question(s,guideFor(kind));
         s.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         s.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        if(kind==2&&notebook!=null){
+        if(kind==2&&notebook!=null&&!replace){
             Cloud connected=notebook;s.block(notebookStatus);
             s.link(R.drawable.ic_language,"Open in Kaggle","Run cells or stop a session in your browser",aqua,false,()->openBrowser("https://www.kaggle.com/code/"+connected.address));
             s.item("Refresh notebook status",()->connect(connected));
@@ -1480,21 +1501,44 @@ public class Main extends Activity {
                     if(!ready())return;
                     web=new Web(mode,routes.port());task("Requesting a session…",()->connected.start(web));
                 }).show());
-            s.item("Forget notebook token",()->{notebook=null;notice("Notebook disconnected");});s.show();return;
+            s.item("Disconnect notebook",()->{notebook=null;notice("Notebook disconnected");});
+            if(saved){
+                s.item("Replace credentials",()->configure(kind,true));
+                s.item("Forget saved connection",()->forgetProvider(kind));
+            }
+            s.show();return;
         }
         if(mode==0){
-            s.block("Offline. No connection has been attempted.");
+            s.block(saved?"Saved on this device. Choose a network to reconnect.":"Offline. No connection has been attempted.");
+            if(saved)s.item("Forget saved connection",()->forgetProvider(kind));
             s.item("Enable HTTPS and continue",()->{selectMode(1);configure(kind);});
             s.item("Set up Tor",this::choose);s.show();return;
         }
+        if(saved&&!replace){
+            s.block("Encrypted on this device. Reconnect using "+modes[mode]+" with the saved credentials and original endpoint.");
+            TextView status=s.block("Ready");
+            Button use=button(kind==2?"Check saved notebook":"Fetch models with saved key",()->{
+                if(busy||!ready())return;
+                status.setText("Connecting…");
+                verify(kind,null,s,status,false);
+            });
+            ripple(use,lavender,24);use.setTextColor(ink);s.add(use);
+            s.item("Replace credentials",()->configure(kind,true));
+            s.link(R.drawable.ic_trash,"Forget saved connection","Remove from this device",gold,false,()->forgetProvider(kind));
+            s.show();return;
+        }
         s.block(guides[guideFor(kind)]);
         if(kind>=3)s.block("Quota: "+Cloud.quotaText[kind]);
-        s.caption(kind==2?"NOTEBOOK":"SESSION CREDENTIALS");
+        s.caption(kind==2?"NOTEBOOK":"CREDENTIALS");
         EditText url=kind==3||kind==4||Cloud.preset(kind)?null:s.field(kind==0?"https://ai.example.com/v1":kind==1?"https://…-8080.app.github.dev":kind==2?"owner/notebook-slug":"https://api.example.com/v1",false);
         EditText key=s.field(kind==0||kind==5?"Model API key (optional)":kind==1?"Codespace GITHUB_TOKEN":kind==2?"Kaggle API token":Cloud.names[kind]+" API key",true);
         EditText id=kind==0?s.field("Access client ID (optional)",true):null;
         EditText secret=kind>1?null:s.field(kind==0?"Access client secret":"Model API key (optional)",true);
-        s.block("Keys stay in memory only. Screenshots are disabled here.");
+        CheckBox remember=new CheckBox(this);
+        remember.setText("Remember on this device");remember.setTextColor(fg);
+        remember.setChecked(true);remember.setSaveEnabled(false);s.add(remember);
+        s.block("Encrypted with Android Keystore. Anyone using this unlocked app can reconnect. Credentials are excluded from backups. "+
+            (saved?"Uncheck to use a temporary connection and keep the previous saved key.":"Uncheck for this session only."));
         if(Cloud.keyPage[kind]!=null)s.item(Cloud.names[kind]+" • get an API key",()->openBrowser(Cloud.keyPage[kind]));
         if(kind==4)s.item("Groq • usage and limits",()->openBrowser("https://console.groq.com/settings/limits"));
         TextView feedback=s.block("Ready • "+modes[mode]);
@@ -1504,25 +1548,38 @@ public class Main extends Activity {
                 Cloud c=new Cloud(kind,url==null?"":url.getText().toString().trim(),key.getText().toString().trim(),
                     id==null?"":id.getText().toString().trim(),secret==null?"":secret.getText().toString().trim());
                 feedback.setText("Connecting to "+Cloud.names[kind]+"…");
-                verify(c,s,feedback);
-            }catch(Exception invalid){feedback.setText(invalid.getMessage());}
+                verify(kind,c,s,feedback,remember.isChecked());
+            }catch(Exception invalid){feedback.setText(invalid instanceof IOException?invalid.getMessage():"Check the connection fields.");}
         });
         ripple(connect,lavender,24);connect.setTextColor(ink);s.add(connect);
         if(kind==1)s.item("Open GitHub Codespaces",()->openBrowser("https://github.com/codespaces"));
         if(kind==2)s.item("Open Kaggle notebooks",()->openBrowser("https://www.kaggle.com/code"));
         s.show();
     }
-    void connect(Cloud c){verify(c,null,null);}
-    void verify(Cloud c,Sheet form,TextView feedback){
+    void connect(Cloud c){verify(c.kind,c,null,null,false);}
+    void verify(int kind,Cloud supplied,Sheet form,TextView feedback,boolean remember){
         if(!ready()||busy)return;
         Web request=new Web(mode,routes.port());web=request;
-        task("Checking "+Cloud.names[c.kind]+"…",()->{
+        task("Checking "+Cloud.names[kind]+"…",()->{
+            final Cloud c;
+            try{c=supplied==null?vault.load(kind):supplied;}
+            catch(Exception e){
+                String msg="Cannot unlock this saved connection. Forget it and enter the credentials again.";
+                runOnUiThread(()->{if(feedback!=null)feedback.setText(msg);});return msg;
+            }
+            if(stop||request.stopped)return "Stopped";
             String info;
             try{info=c.check(request);}
             catch(Exception e){
                 report(c,request,"Model list",false);
-                String msg=e instanceof IOException?e.getMessage():"Unexpected response. Check your URL and key.";
+                String msg=request.status==401||request.status==403?"Access denied. Check or replace the key and its permissions.":
+                    request.status==429||request.status==402?request.quota:"Connection failed. Check your network, endpoint and credentials.";
                 runOnUiThread(()->{if(feedback!=null)feedback.setText(msg);});return msg;
+            }
+            if(stop||request.stopped)return "Stopped";
+            if(remember){
+                if(c.estimated)c.rememberAfterReply=true;
+                else saveCredentials(c);
             }
             runOnUiThread(()->{
                 if(stop||mode==0||isDestroyed()||isFinishing()||(form!=null&&!form.isShowing()))return;
@@ -1535,6 +1592,13 @@ public class Main extends Activity {
             return c.kind==2?info:c.models.size()+" models found";
         });
     }
+    void saveCredentials(Cloud c){
+        c.rememberAfterReply=false;
+        try{vault.save(c);}
+        catch(Exception e){
+            runOnUiThread(()->Toast.makeText(this,"Could not save credentials securely. This connection is session-only.",Toast.LENGTH_LONG).show());
+        }
+    }
     void cloudChat(String q){
         if(!ready())return;
         Cloud session=remote;
@@ -1546,6 +1610,7 @@ public class Main extends Activity {
                 logs.cloudStart(session.kind);
                 long start=SystemClock.elapsedRealtime();
                 String answer=session.send(web,q,usage);
+                if(session.rememberAfterReply&&!stop)saveCredentials(session);
                 logs.record(Event.RESPONSE,web.status,SystemClock.elapsedRealtime()-start,usage[0],usage[1]);
                 report(session,web,session.model,true);
                 if(usage[0]>0)account("Cloud · "+Cloud.names[session.kind]+" · "+session.model,usage);
@@ -1599,7 +1664,7 @@ public class Main extends Activity {
         super.onCreate(state);Web.route=0;
         regular=new Typeface.Builder(getAssets(),"Manrope.ttf").setFontVariationSettings("'wght' 500").build();
         bold=new Typeface.Builder(getAssets(),"Manrope.ttf").setFontVariationSettings("'wght' 690").build();
-        prefs=getSharedPreferences("local",MODE_PRIVATE);initLogs();
+        prefs=getSharedPreferences("local",MODE_PRIVATE);vault=new CredentialVault(this);initLogs();
         level=prefs.getInt("effort",1);routes=new Routes(this);
         model=new File(getFilesDir(),"local.gguf");
         palette();loadAvatar();layout();switchTab(0);clear();
@@ -1743,7 +1808,7 @@ public class Main extends Activity {
             p.section("CLOUD PROVIDERS");
             for(int kind:new int[]{6,3,4,7,8,9,10}){
                 int k=kind;
-                p.add(providerIcons[k],Cloud.names[k],providerNotes[k],false,()->configure(k));
+                p.add(providerIcons[k],Cloud.names[k],providerNote(k),false,()->configure(k));
             }
             p.add(R.drawable.ic_link,"Your own server","Custom API, tunnel or Codespaces",false,()->connections(true));
         }

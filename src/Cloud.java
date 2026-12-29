@@ -86,7 +86,7 @@ final class Cloud {
         if(result.has("error"))throw new IOException("Kaggle rejected the session.");
         return "Session requested. Check Kaggle for availability and quota.";
     }
-    boolean estimated;
+    boolean estimated,rememberAfterReply;
     final java.util.Map<String,String> outcomes=new java.util.HashMap<>();
     String label(String id){
         return Quota.price(kind,id)+(estimated?" · Fallback list":"")+outcomes.getOrDefault(id,"");

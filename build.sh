@@ -34,3 +34,5 @@ javac -cp 'build/deps/*:build/classes' -d build/tests test/DiagnosticsCheck.java
 java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.DiagnosticsCheck
 javac -encoding UTF-8 -cp 'build/deps/*:build/classes' -d build/tests test/OfflineCheck.java
 java -cp 'build/deps/*:build/tests:build/classes' dev.odstudios.aether.OfflineCheck
+javac -cp 'build/deps/*:build/classes:build/test-json.jar' -d build/tests test/CredentialCheck.java
+java -cp 'build/deps/*:build/tests:build/classes:build/test-json.jar' dev.odstudios.aether.CredentialCheck

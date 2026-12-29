@@ -1,6 +1,6 @@
-# Aether • Android 0.10.1 preview
+# Aether • Android 0.11.0 preview
 
-[Download Preview 0.10.1 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.10.1-preview/dist/Aether-0.10.1-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
+[Download Preview 0.11.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.11.0-preview/dist/Aether-0.11.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
 Android 12 or newer. Aether starts offline. It runs Qwen3, Qwen2.5, Gemma 3 IT and SmolLM2 Instruct locally, with no account and no bundled model.
 
@@ -49,13 +49,17 @@ Tap the menu in the upper left for New chat, your saved chats (tap to open, •�
 
 ## Data and offline controls
 
-Tap the power icon to block new Aether requests, cancel active network calls, pause model transfers and disconnect cloud sessions. Tap again to restore the last route and re-enter API keys as needed. Cold starts are offline. This is an app control, not an OS firewall. It cannot stop traffic already sent, remote sessions already running, the system VPN or other apps.
+Tap the power icon to block new Aether requests, cancel active network calls, pause model transfers and disconnect cloud sessions. Tap again to restore the last route, then select a saved connection to reconnect. Cold starts are offline. This is an app control, not an OS firewall. It cannot stop traffic already sent, remote sessions already running, the system VPN or other apps.
 
 Profile → Backup & memory manages a local-only instruction and plain JSON exports. Store backups in a private local folder. Restore merges matching IDs and counters, with a 32 MB import limit. Backups exclude model files, the profile photo and API settings. Text typed into chats or memory will still be included. Chat history uses private app storage, without separate app-level encryption. Uninstalling clears local data. Conversations discarded in older releases cannot be recovered.
 
 ## Connect a cloud service
 
 Open Menu → Connections → Network and choose HTTPS or Tor. Then open Connections → Cloud. Aether starts offline and never creates a tunnel or provisions a server automatically. Opening an external browser uses that browser’s network policy.
+
+**Remember on this device** is enabled by default for all 11 connection types. Enter each key once after upgrading. Earlier versions kept keys only in memory. Aether encrypts one connection per provider using Android Keystore and excludes it from backups. Anyone with access to the unlocked app can use a saved connection. Uncheck the option for a temporary session that leaves any previous saved connection intact.
+
+Aether saves after a successful model list or notebook check. For fallback model lists, it waits for the first successful chat reply. Listing models does not guarantee free access. After reopening, enable your preferred route, select the provider and tap **Fetch models with saved key** or **Check saved notebook**. Use **Replace credentials** for expired tokens or a new endpoint. **Forget saved connection** removes local access without revoking the provider key.
 
 - **Gemini** accepts an AI Studio key. Fetch models, select one supporting text generation and optionally choose Gemini in Search settings for Google grounding. Check AI Studio for quotas.
 - **Groq** accepts a Groq API key. Select a chat-capable model. Limits and free access depend on the provider and your account.
@@ -69,7 +73,7 @@ Open Menu → Connections → Network and choose HTTPS or Tor. Then open Connect
 - **GitHub Codespaces** accepts an existing forwarded URL (https://NAME-PORT.app.github.dev) with its Codespace GITHUB_TOKEN. Use only your own trusted Codespace. A model server token can be supplied separately. See [GitHub port forwarding](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace).
 - **Kaggle Notebook** accepts owner/notebook-slug and a Kaggle API token. Check notebook status, then return to the card to open Kaggle or request an interactive T4 session. Confirm quota use before starting. Run cells and stop the session in Kaggle. Forgetting credentials does not close a remote session. Notebook status is separate from interactive GPU availability and live chat.
 
-For compatible servers, Aether fetches /models and sends non-streaming requests to /chat/completions. Gemini uses generateContent. Switching models keeps the open chat on this device; only the selected cloud session's own previous turn is sent with a new prompt, never your local history. Remaining quota appears only when providers expose supported rate-limit headers. Menu → Help explains setup. Only new prompts and one previous cloud exchange are sent. Local thinking limits are hidden during cloud chat. Provider-reported usage is counted when available. No credentials are saved to disk. Use Disconnect or Offline to drop connections. Credentials can remain in memory until the process exits. Screenshots are disabled only on credential forms.
+For compatible servers, Aether fetches /models and sends non-streaming requests to /chat/completions. Gemini uses generateContent. Switching models keeps the open chat on this device; only the selected cloud session's own previous turn is sent with a new prompt, never your local history. Remaining quota appears only when providers expose supported rate-limit headers. Menu → Help explains setup. Only new prompts and one previous cloud exchange are sent. Local thinking limits are hidden during cloud chat. Provider-reported usage is counted when available. Disconnect and Offline end active connections while keeping saved credentials. Screenshots are disabled only on credential forms.
 
 Navigation is informed by the [Android Reply Material sample](https://github.com/android/compose-samples/tree/main/Reply). Native Android Views implement the layout. Manrope and Material Icons notices are in assets.
 
