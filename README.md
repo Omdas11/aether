@@ -1,6 +1,6 @@
 # Aether • Android 0.9.0 preview
 
-[Download Preview 0.9 (ARM64)](https://github.com/Omdas11/aether/releases/download/v0.9.0-preview/Aether-0.9.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
+[Download Preview 0.9 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/455b882f9d2a8ea3bc4296820de1cef9f740fa3b/dist/Aether-0.9.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
 Android 12 or newer. Aether starts offline. It runs Qwen3, Qwen2.5, Gemma 3 IT and SmolLM2 Instruct locally, with no account and no bundled model.
 

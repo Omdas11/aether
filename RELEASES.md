@@ -1,6 +1,8 @@
 ## Aether 0.9.0 Preview · Android 12+ · ARM64
 
-Download **Aether-0.9.0-preview.apk** below. This test build updates Preview 0.8 and installs alongside Alpha 0.6. The two apps keep separate chats and models. No API keys or model weights are bundled.
+[**Download Aether-0.9.0-preview.apk**](https://raw.githubusercontent.com/Omdas11/aether/455b882f9d2a8ea3bc4296820de1cef9f740fa3b/dist/Aether-0.9.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/455b882f9d2a8ea3bc4296820de1cef9f740fa3b/dist/Aether-0.9.0-preview.apk.sha256)
+
+This test build updates Preview 0.8 and installs alongside Alpha 0.6. The two apps keep separate chats and models. No API keys or model weights are bundled.
 
 ### What's new
 - Nine offline tools with search and favorites. Create PDFs from images, crop and compress photos, generate and read QR codes, style text, compare dates, encrypt files, inspect signatures and manage ZIP archives.
