@@ -1,3 +1,16 @@
+## Aether 0.10.0 Preview · Android 12+ · ARM64
+
+[Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.10.0-preview/dist/Aether-0.10.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.10.0-preview/dist/Aether-0.10.0-preview.apk.sha256)
+
+Install over Preview 0.9. Alpha installations remain separate.
+
+- Tap chat bubbles to reveal copy and share icons. Tap code blocks to copy code separately.
+- Pin tools by category and copy any of 20 Unicode text styles.
+- Choose automatic local reply length or a custom token budget. The old 512-token ceiling now maps to automatic mode.
+- Use themed action dialogs throughout Aether.
+
+Long replies may lose earlier details as context rolls forward. Stop generation manually if a model repeats. Host tests and simulated long generation passed. Physical Android and real-model testing remain pending.
+
 ## Aether 0.9.0 Preview · Android 12+ · ARM64
 
 [**Download Aether-0.9.0-preview.apk**](https://raw.githubusercontent.com/Omdas11/aether/455b882f9d2a8ea3bc4296820de1cef9f740fa3b/dist/Aether-0.9.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/455b882f9d2a8ea3bc4296820de1cef9f740fa3b/dist/Aether-0.9.0-preview.apk.sha256)

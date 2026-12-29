@@ -20,15 +20,6 @@ final class Offline {
         return y+" years · "+m+" months · "+d+" days\n"+ChronoUnit.DAYS.between(a,b)+" days apart\n"+
             (anniversary.equals(b)?"Birthday on this date":ChronoUnit.DAYS.between(b,a.plusYears(y+1))+" days until next birthday");
     }
-    static String style(String s,int base){
-        StringBuilder out=new StringBuilder();
-        for(char c:s.toCharArray()){
-            if(c>='A'&&c<='Z')out.appendCodePoint(base+c-'A');
-            else if(c>='a'&&c<='z')out.appendCodePoint(base+(base==0xff21?32:26)+c-'a');
-            else out.append(c);
-        }
-        return out.toString();
-    }
     static String shift(String text,String key,boolean reverse){
         if(!key.matches("[a-zA-Z]+"))throw new IllegalArgumentException();
         StringBuilder out=new StringBuilder();int j=0;

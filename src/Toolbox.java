@@ -54,30 +54,55 @@ final class Toolbox {
         s.show();
     }
     void home(){
-        s.block("On device   ·   "+a.size(a.getFilesDir().getUsableSpace())+" available\nTap ☆ inside a tool to pin it here.");
-        EditText search=s.field("Search tools",false);
+        LinearLayout meta=a.line();
+        meta.addView(a.glyph(R.drawable.ic_lock,a.lavender),a.dp(18),a.dp(18));
+        a.flex(meta,a.label("On device  ·  "+a.size(a.getFilesDir().getUsableSpace())+" free",13,a.muted));
+        s.add(meta);
+        EditText search=s.field("Search nine tools",false);
         LinearLayout grid=a.stack(0,0);s.add(grid);
         Runnable render=()->{
             grid.removeAllViews();
             String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
-            int count=0;
-            for(boolean pinned:new boolean[]{true,false}){
-                int before=count;
+            String[] categories={"Favorites","Images & documents","Text & utilities","Files & privacy"};
+            int[][] groups={{0,1,2,3,4,5,6,7,8},{0,1,2,3},{4,5},{6,7,8}};
+            for(int group=0;group<groups.length;group++){
+                List<Integer> matches=new ArrayList<>();
+                for(int i:groups[group]){
+                    boolean starred=a.prefs.getBoolean("tool.favorite."+i,false);
+                    if(starred!=(group==0))continue;
+                    if((names[i]+" "+notes[i]).toLowerCase(Locale.ROOT).contains(q))matches.add(i);
+                }
+                if(matches.isEmpty())continue;
+                TextView section=a.heading(categories[group],17);
+                section.setPadding(a.dp(4),a.dp(16),0,a.dp(8));grid.addView(section);
                 LinearLayout row=null;
-                for(int i=0;i<names.length;i++){
-                    if(a.prefs.getBoolean("tool.favorite."+i,false)!=pinned||!(names[i]+" "+notes[i]).toLowerCase(Locale.ROOT).contains(q))continue;
-                    int k=i;if(before==count)grid.addView(a.label(pinned?"FAVORITES":"TOOLS",11,a.aqua));count++;
-                    if(row==null){row=a.line();row.setWeightSum(2);grid.addView(row);}
-                    LinearLayout card=a.stack(a.panel,22);card.setPadding(a.dp(12),a.dp(14),a.dp(10),a.dp(12));
-                    int color=new int[]{a.aqua,a.lavender,a.gold}[i%3];
-                    LinearLayout top=a.line();top.addView(a.glyph(icons[i],color),a.dp(26),a.dp(26));
-                    if(pinned)top.addView(a.label("  ★",16,a.gold));
-                    card.addView(top);card.addView(a.heading(names[i],15));card.addView(a.label(notes[i],12,a.muted));
-                    card.setOnClickListener(v->{new Toolbox(a,k);});
-                    a.flex(row,card);if(row.getChildCount()==2)row=null;
+                for(int k:matches){
+                    if(row==null){row=a.line();grid.addView(row);}
+                    LinearLayout card=a.stack(a.panel,22);
+                    card.setPadding(a.dp(12),a.dp(12),a.dp(10),a.dp(12));a.ripple(card,a.panel,22);
+                    int color=new int[]{a.aqua,a.lavender,a.gold}[k%3];
+                    LinearLayout top=a.line();
+                    ImageView icon=a.glyph(icons[k],color);int pad=a.dp(9);
+                    icon.setPadding(pad,pad,pad,pad);icon.setBackground(a.shape((color&0xffffff)|0x22000000,15));
+                    top.addView(icon,a.dp(42),a.dp(42));
+                    a.flex(top,new Space(a));
+                    Button star=a.button(group==0?"★":"☆",()->{
+                        String key="tool.favorite."+k;
+                        a.prefs.edit().putBoolean(key,!a.prefs.getBoolean(key,false)).apply();redraw.run();
+                    });
+                    star.setContentDescription((group==0?"Unpin ":"Pin ")+names[k]);
+                    star.setTextColor(group==0?a.gold:a.muted);star.setTextSize(22);star.setPadding(0,0,0,0);a.ripple(star,0,22);
+                    top.addView(star,a.dp(44),a.dp(44));card.addView(top);
+                    TextView title=a.heading(names[k],15),note=a.label(notes[k],12,a.muted);
+                    title.setPadding(0,a.dp(10),0,a.dp(3));note.setPadding(0,0,0,0);
+                    card.addView(title);card.addView(note);
+                    card.setOnClickListener(v->new Toolbox(a,k));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
+                    lp.setMargins(a.dp(4),a.dp(4),a.dp(4),a.dp(4));row.addView(card,lp);
+                    if(row.getChildCount()==2)row=null;
                 }
             }
-            if(count==0)grid.addView(a.label("No matching tools",14,a.muted));
+            if(grid.getChildCount()==0)grid.addView(a.label("No matching tools",14,a.muted));
         };
         redraw=render;render.run();
         search.addTextChangedListener(new android.text.TextWatcher(){
@@ -159,32 +184,49 @@ final class Toolbox {
             Button b=action(prefix+dates[k],()->{});
             b.setOnClickListener(v->{
                 LocalDate d=dates[k];
-                new DatePickerDialog(a,(p,y,m,day)->{dates[k]=LocalDate.of(y,m+1,day);b.setText(prefix+dates[k]);output.setText(Offline.age(dates[0],dates[1]));},d.getYear(),d.getMonthValue()-1,d.getDayOfMonth()).show();
+                DatePicker picker=new DatePicker(a);
+                picker.init(d.getYear(),d.getMonthValue()-1,d.getDayOfMonth(),null);
+                a.builder().setTitle(k==0?"Birth date":"Compare with").setView(picker)
+                    .setPositiveButton("Apply",(dialog,which)->{
+                        dates[k]=LocalDate.of(picker.getYear(),picker.getMonth()+1,picker.getDayOfMonth());
+                        b.setText(prefix+dates[k]);output.setText(Offline.age(dates[0],dates[1]));
+                    }).setNegativeButton("Cancel",null).show();
             });
         }
         result();output.setText(Offline.age(dates[0],dates[1]));
         s.block("Compare two dates in either order. February 29 birthdays use February 28 in non-leap years.");
     }
     void fonts(){
-        EditText t=text("Type your text");LinearLayout list=a.stack(0,0);s.add(list);
-        Runnable show=()->{
-            list.removeAllViews();
-            String[] titles={"Bold","Bold italic","Sans","Monospace","Circled","Full width"};
-            int[] bases={0x1d400,0x1d468,0x1d5a0,0x1d670,0x24b6,0xff21};
-            for(int i=0;i<bases.length;i++){
-                String value=Offline.style(t.length()==0?"Aether":t.getText().toString(),bases[i]);
-                list.addView(a.label(titles[i],12,a.muted));
-                Button b=a.button(value,()->{a.copyText(value,"Copied");message("Copied");});
-                b.setTextSize(17);list.addView(b,-1,-2);
-            }
-        };
+        EditText t=text("Type your text");
         t.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
+        message(Styles.names.length+" styles  ·  Latin letters and supported digits");
+        TextView[] samples=new TextView[Styles.names.length];
+        for(int i=0;i<samples.length;i++){
+            int k=i;
+            LinearLayout card=a.line();card.setBackground(a.shape(a.panel,20));
+            card.setPadding(a.dp(6),a.dp(6),a.dp(8),a.dp(6));
+            LinearLayout left=a.stack(0,0);
+            TextView name=a.label(Styles.names[i],12,a.aqua);left.addView(name);
+            samples[i]=a.label("",18,a.fg);samples[i].setMaxLines(3);samples[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
+            left.addView(samples[i]);a.flex(card,left);
+            Runnable copy=()->{
+                a.copyText(samples[k].getText().toString(),"Copied");
+                Toast.makeText(a,Styles.names[k]+" copied",Toast.LENGTH_SHORT).show();
+            };
+            ImageView icon=a.command(R.drawable.ic_copy,"Copy "+Styles.names[i],copy);
+            a.ripple(icon,a.tint,16);card.addView(icon,a.dp(48),a.dp(48));
+            left.setOnClickListener(v->copy.run());s.add(card);
+        }
+        Runnable show=()->{
+            String value=t.length()==0?"Aether":t.getText().toString();
+            for(int i=0;i<samples.length;i++)samples[i].setText(Styles.apply(i,value));
+        };
         t.addTextChangedListener(new android.text.TextWatcher(){
             public void onTextChanged(CharSequence t,int start,int before,int count){show.run();}
             public void beforeTextChanged(CharSequence t,int start,int count,int after){}
             public void afterTextChanged(android.text.Editable e){}
         });
-        message("Tap a style to copy. Latin letters only.");show.run();
+        show.run();
     }
     void crypto(){
         s.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);

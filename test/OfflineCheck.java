@@ -12,7 +12,14 @@ public class OfflineCheck {
     public static void main(String[] args)throws Exception{
         check(Offline.age(LocalDate.of(2000,2,29),LocalDate.of(2023,2,28)).startsWith("23 years · 0 months · 0 days"));
         check(Offline.age(LocalDate.of(2025,2,28),LocalDate.of(2025,1,31)).startsWith("0 years · 1 months · 0 days"));
-        check(Offline.style("Az!",0xff21).equals("Ａｚ!"));
+        check(Styles.apply(14,"Az!").equals("Ａｚ!"));
+        check(Styles.apply(7,"CHNZ1").equals("ℂℍℕℤ𝟙"));
+        check(Styles.apply(3,"Bee").equals("ℬℯℯ"));
+        for(int i=0;i<Styles.names.length;i++){
+            String text=Styles.apply(i,"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
+            check(text.codePoints().allMatch(Character::isDefined));
+            check(Styles.apply(i,"Ω🎵").equals("Ω🎵"));
+        }
         check(Offline.shift("Hello","N",false).equals("Uryyb"));
         check(Offline.shift(Offline.shift("Example","Key",false),"Key",true).equals("Example"));
         check(Offline.type(new byte[]{80,75,3,4}).equals("ZIP container"));

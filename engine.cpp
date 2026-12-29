@@ -27,7 +27,7 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
         int n=llama_tokenize(vocab,text.data(),text.size(),tokens.data(),2048,false,true);
         if(n<=0||n>1792) throw std::runtime_error("Context full. Clear the chat or shorten your message.");
         auto p=llama_context_default_params();
-        p.n_ctx=1792+maxReply+budget+32; p.n_batch=256; p.n_threads=p.n_threads_batch=std::max(1,std::min(8,(int)threads));
+        p.n_ctx=1792+budget+32+(maxReply>0?std::min(1024,(int)maxReply):1024); p.n_batch=256; p.n_threads=p.n_threads_batch=std::max(1,std::min(8,(int)threads));
         std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(raw,p),llama_free);
         if(!ctx) throw std::runtime_error("Insufficient memory. Try a smaller model.");
         std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(llama_sampler_chain_default_params()),llama_sampler_free);
@@ -55,12 +55,23 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
         }
         std::string tail;
         bool thinking=budget>0;
-        while(counts[1]<maxReply){
+        int used=n;
+        auto memory=llama_get_memory(ctx.get());
+        while(maxReply==0||counts[1]<maxReply){
+            // Preserve the prompt and discard only the oldest generated tokens.
+            if(used+16>=(int)llama_n_ctx(ctx.get())){
+                int drop=(used-n)/2;
+                if(drop<=0||!llama_memory_can_shift(memory)||!llama_memory_seq_rm(memory,0,n,n+drop))
+                    throw std::runtime_error("Model context full. This model cannot shift its context.");
+                llama_memory_seq_add(memory,0,n+drop,used,-drop);
+                used-=drop;
+            }
             if(thinking && counts[2]>=budget){
                 const std::string end="\n</think>\n\n";
                 llama_token close[16];
                 int m=llama_tokenize(vocab,end.data(),end.size(),close,16,false,true);
                 if(m<=0||llama_decode(ctx.get(),llama_batch_get_one(close,m)))throw std::runtime_error("Cannot finish thinking");
+                used+=m;
                 thinking=false;
             }
             auto id=llama_sampler_sample(sampler.get(),ctx.get(),-1);
@@ -77,6 +88,7 @@ Java_dev_odstudios_aether_Main_generate(JNIEnv* e,jobject app,jstring file,jbyte
                 if(!send("",0))break;
             }else if(!send(b,len))break;
             if(llama_decode(ctx.get(),llama_batch_get_one(&id,1)))throw std::runtime_error("Generation stopped.");
+            used++;
         }
         return nullptr;
     }catch(const std::exception& ex){return e->NewStringUTF(ex.what());}

@@ -1,6 +1,5 @@
 package dev.odstudios.aether;
 
-import android.app.AlertDialog;
 import android.content.*;
 import android.net.*;
 import android.os.*;
@@ -143,7 +142,7 @@ final class Routes {
                 int v=vpn();
                 if(!app.busy)app.notice(vpnState());
                 if(app.hasWindowFocus()&&(connect?v!=2:v!=0)){
-                    new AlertDialog.Builder(app).setTitle(vpnState())
+                    app.builder().setTitle(vpnState())
                     .setMessage("Open Tailscale to verify the connection, sign in or approve VPN access. Aether’s web mode is unchanged.")
                     .setPositiveButton("Open Tailscale",(d,k)->open()).setNegativeButton("Close",null).show();
                 }

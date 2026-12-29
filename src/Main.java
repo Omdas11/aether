@@ -45,11 +45,7 @@ public class Main extends Activity {
         int[] p=palettes[theme];
         ink=p[0];panel=p[1];tint=p[2];fg=p[3];lavender=p[4];muted=p[5];aqua=p[6];gold=p[7];
     }
-    AlertDialog.Builder builder(){
-        return new AlertDialog.Builder(this,light
-            ?android.R.style.Theme_Material_Light_Dialog_Alert
-            :android.R.style.Theme_Material_Dialog_Alert);
-    }
+    ActionBox builder(){return new ActionBox(this);}
     public void onConfigurationChanged(android.content.res.Configuration c){
         super.onConfigurationChanged(c);
         if(appearance!=0)return;
@@ -248,10 +244,32 @@ public class Main extends Activity {
         card.addView(replyText);
         return box;
     }
-    Button messageAction(String text,String description,Runnable action){
-        Button b=button(text,action);b.setContentDescription(description);
-        b.setTextSize(12);b.setTextColor(muted);b.setMinHeight(dp(48));ripple(b,Color.TRANSPARENT,18);
-        return b;
+    void bubbleTap(View v,View.OnClickListener tap){
+        if(v instanceof Button||v.hasOnClickListeners())return;
+        if(v instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++)bubbleTap(group.getChildAt(i),tap);
+        }
+        if(v instanceof TextView||v instanceof LinearLayout)v.setOnClickListener(tap);
+    }
+    void showActions(View source,boolean mine,String body){
+        LinearLayout row=line();row.setBackground(shape(tint,26));
+        String code=source.getTag() instanceof String?(String)source.getTag():null;
+        PopupWindow pop=new PopupWindow(row,dp(mine?48:code==null?96:144),dp(48),true);
+        pop.setOutsideTouchable(true);pop.setBackgroundDrawable(shape(tint,26));pop.setElevation(dp(8));
+        row.addView(command(R.drawable.ic_copy,mine?"Copy your message":"Copy reply",()->{
+            pop.dismiss();copyText(body,"Copied");
+        }),dp(48),dp(48));
+        if(code!=null)row.addView(command(R.drawable.ic_code,"Copy code block",()->{
+            pop.dismiss();copyText(code,"Code copied");
+        }),dp(48),dp(48));
+        if(!mine)row.addView(command(R.drawable.ic_share,"Share reply",()->{
+            pop.dismiss();shareReply(body);
+        }),dp(48),dp(48));
+        Rect area=new Rect();source.getGlobalVisibleRect(area);
+        Rect bounds=new Rect();scroll.getGlobalVisibleRect(bounds);
+        int y=Math.min(area.bottom,bounds.bottom-dp(48));
+        pop.showAtLocation(root,Gravity.TOP|Gravity.LEFT,Math.max(bounds.left,bounds.right-pop.getWidth()-dp(6)),Math.max(bounds.top,y));
     }
     void shareReply(String body){
         Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,body);
@@ -283,12 +301,7 @@ public class Main extends Activity {
         lp.gravity=mine?Gravity.END:Gravity.START;
         if(mine)lp.leftMargin=dp(38);
         box.addView(card,lp);
-        if(actions){
-            LinearLayout row=line();row.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
-            row.addView(messageAction("Copy",mine?"Copy your message":"Copy reply",()->copyText(body,"Copied")));
-            if(!mine)row.addView(messageAction("Share","Share reply",()->shareReply(body)));
-            box.addView(row,-1,-2);
-        }
+        if(actions)bubbleTap(box,v->showActions(v,mine,body));
         var outer=new LinearLayout.LayoutParams(-1,-2);outer.bottomMargin=dp(10);
         feed.addView(box,outer);bottom();
         return box;
@@ -650,10 +663,12 @@ public class Main extends Activity {
         return name.replace("Qwen_Qwen","Qwen").replace("mlabonne_","").replace("google_gemma-3-","Gemma 3 ")
             .replace("270m-it","270M").replace("1b-it","1B");
     }
-    final int[] defaults={75,110,40,90,256};
+    final int[] defaults={75,110,40,90,0};
     int[] parameters(String name){
         int[] values=defaults.clone();
         for(int i=0;i<values.length;i++)values[i]=prefs.getInt("sampling."+name+"."+i,defaults[i]);
+        // The former slider ceiling meant "as long as possible".
+        if(values[4]==512&&!prefs.getBoolean("reply.v2."+name,false))values[4]=0;
         return values;
     }
     void tune(){
@@ -666,9 +681,9 @@ public class Main extends Activity {
             "Discourages reusing tokens from the last 128 tokens, including the prompt. Raise it slightly if replies loop. Too high can distort names or code. 1.00 switches it off.",
             "Limits each step to the K most likely next tokens. Lower K narrows the choices. Higher K lets the model consider more alternatives.",
             "Keeps the most likely tokens until their combined probability reaches this value. At 0.90 that means 90% of the probability after Top K. Lower values narrow the choices. 1.00 turns this filter off.",
-            "Sets the maximum length of the visible reply. A token can be part of a word. Lower limits save time but may cut off an answer. Higher limits allow longer replies. Thinking has its own budget."
+            "By default the model decides when to stop. You can set a token budget or stop manually. Very long answers can lose earlier details as the context rolls forward."
         };
-        int[] values=parameters(name),min={0,100,1,5,32},max={150,150,100,100,512};
+        int[] values=parameters(name),min={0,100,1,5},max={150,150,100,100};
         String[] labels={"Temperature","Repeat penalty · 128 tokens","Top K","Top P","Reply tokens"};
         for(int i=0;i<values.length;i++){
             int k=i;
@@ -677,12 +692,36 @@ public class Main extends Activity {
             row.addView(command(R.drawable.ic_info,"About "+labels[k],()->
                 builder().setTitle(labels[k]).setMessage(help[k]).setPositiveButton("Got it",null).show()),dp(48),dp(48));
             s.add(row);
+            if(k==4){
+                label.setText("Reply length");
+                Button limit=button("",()->{});
+                Runnable display=()->limit.setText(values[4]==0?"Until model stops":values[4]+" tokens");
+                display.run();
+                limit.setOnClickListener(v->{
+                    EditText value=new EditText(this);
+                    value.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                    value.setHint("Enter a positive number");
+                    if(values[4]>0)value.setText(String.valueOf(values[4]));
+                    builder().setTitle("Reply length").setView(value)
+                        .setMessage("Long replies can repeat. Tap Stop at any time.")
+                        .setPositiveButton("Until model stops",(d,which)->{
+                            values[4]=0;prefs.edit().putInt("sampling."+name+".4",0).apply();display.run();
+                        }).setNeutralButton("Use token limit",(d,which)->{
+                            try{
+                                int n=Integer.parseInt(value.getText().toString());
+                                if(n<1)throw new NumberFormatException();
+                                values[4]=n;prefs.edit().putBoolean("reply.v2."+name,true).putInt("sampling."+name+".4",n).apply();display.run();
+                            }catch(NumberFormatException invalid){Toast.makeText(this,"Enter a positive whole number",Toast.LENGTH_SHORT).show();}
+                        }).setNegativeButton("Cancel",null).show();
+                });
+                s.add(limit);continue;
+            }
             SeekBar bar=new SeekBar(this);
             bar.setMin(min[i]);bar.setMax(max[i]);bar.setProgress(values[i]);
             bar.setProgressTintList(android.content.res.ColorStateList.valueOf(lavender));
             bar.setThumbTintList(android.content.res.ColorStateList.valueOf(lavender));
             Runnable refresh=()->{
-                String value=k==2||k==4?String.valueOf(values[k]):String.format(java.util.Locale.US,"%.2f",values[k]/100f);
+                String value=k==2?String.valueOf(values[k]):String.format(java.util.Locale.US,"%.2f",values[k]/100f);
                 label.setText(labels[k]+"    "+value);bar.setContentDescription(label.getText());
             };
             refresh.run();
@@ -1218,7 +1257,7 @@ public class Main extends Activity {
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
         s.caption("RUNTIME");
-        s.block("Aether 0.9.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nllama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.10.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nllama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1296,7 +1335,7 @@ public class Main extends Activity {
         s.link(R.drawable.ic_tune,"Developer","Live logs and local inference",aqua,false,this::developer);
         s.caption("PRIVACY");
         s.block("Chats are saved in private app storage. Screenshots are allowed. Cloud connections send new messages to the selected server. Credentials are cleared when you disconnect or Aether closes.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.9.0 PREVIEW");s.show();
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.10.0 PREVIEW");s.show();
     }
     void tools(){
         if(busy)return;
@@ -1704,6 +1743,7 @@ public class Main extends Activity {
             });
         });
     }
+    long lastDraw;
     boolean piece(byte[] b){
         if(stop)return false;
         if(b.length==0&&stats[2]>0&&stats[2]%16==1){int n=stats[2];runOnUiThread(()->{if(replyText!=null)replyText.setText("Thinking   ·   "+n+" tokens");});}
@@ -1714,6 +1754,9 @@ public class Main extends Activity {
             }
             if(stats[1]>0&&stats[1]%32==0&&prefs.getBoolean("dev.verbose",false))logs.record(Event.PROGRESS,stats[1]);
             tokens.write(b,0,b.length);
+            long now=SystemClock.elapsedRealtime();
+            if(now-lastDraw<100)return !stop;
+            lastDraw=now;
             String text=new String(tokens.toByteArray(),StandardCharsets.UTF_8);
             runOnUiThread(()->{if(replyText!=null){replyText.setText(text);bottom();}});
         }
@@ -1739,6 +1782,11 @@ public class Main extends Activity {
                 inferenceStart=SystemClock.elapsedRealtime();firstToken=-1;
                 String err=generate(model.getAbsolutePath(),prompt.getBytes(StandardCharsets.UTF_8),limit,stats,
                     config[0]/100f,config[1]/100f,config[2],config[3]/100f,config[4],threads);
+                if(!stop&&err!=null&&err.startsWith("Context full")&&!previousAnswer.isEmpty()){
+                    String shorter=Prompt.build(name,prefs.getString("memory",""),"","",q,limit);
+                    err=generate(model.getAbsolutePath(),shorter.getBytes(StandardCharsets.UTF_8),limit,stats,
+                        config[0]/100f,config[1]/100f,config[2],config[3]/100f,config[4],threads);
+                }
                 long elapsed=SystemClock.elapsedRealtime()-inferenceStart;
                 if(stop)logs.record(Event.CANCEL,elapsed,stats[1]);
                 else if(err!=null)logs.record(err.startsWith("Cannot open model")?Event.LOAD_ERROR:
@@ -1750,7 +1798,8 @@ public class Main extends Activity {
                     "\nFirst token "+firstToken+" ms   ·   Total "+elapsed+" ms":"";
                 account(name,stats);
                 String answer=tokens.toString("UTF-8");
-                runOnUiThread(()->setLast(answer.isEmpty()?(err==null?"No output":err):answer));
+                String visible=answer.isEmpty()?(err==null?"No output":err):answer;
+                runOnUiThread(()->setLast(visible));
                 if(!stop&&err==null){previous=q;previousAnswer=answer;}
                 return err==null?stats[0]+" in   ·   "+stats[2]+" thinking   ·   "+stats[1]+" out"+timing:err;
             });return;

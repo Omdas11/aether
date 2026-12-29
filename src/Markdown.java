@@ -95,12 +95,10 @@ final class Markdown {
         TextView lang=app.label(blk.extra.isEmpty()?"code":blk.extra,11,app.muted);
         lang.setTypeface(Typeface.MONOSPACE);lang.setPadding(app.dp(4),0,0,0);
         head.addView(lang,new LinearLayout.LayoutParams(0,-2,1));
-        Button copy=app.button("Copy",()->app.copyText(blk.text,"Code copied"));
-        copy.setTextSize(12);copy.setMinHeight(app.dp(34));
-        head.addView(copy);
+        box.setTag(blk.text);head.setTag(blk.text);lang.setTag(blk.text);
         box.addView(head);
         TextView body=new TextView(app);
-        body.setText(blk.text);body.setTextSize(13);body.setTextColor(app.fg);
+        body.setTag(blk.text);body.setText(blk.text);body.setTextSize(13);body.setTextColor(app.fg);
         body.setTypeface(Typeface.MONOSPACE);body.setTextIsSelectable(true);
         body.setPadding(app.dp(4),app.dp(2),app.dp(10),app.dp(2));
         body.setLineSpacing(app.dp(2),1);
