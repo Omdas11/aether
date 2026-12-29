@@ -781,7 +781,7 @@ public class Main extends Activity {
     }
 
     ChatStore chats;
-    String chatId="",outbound="";
+    String chatId="";byte[] outbound;
     boolean dirty;
     static org.json.JSONObject parseChat(String s){
         try{return new org.json.JSONObject(s);}catch(Exception e){return new org.json.JSONObject();}
@@ -844,8 +844,11 @@ public class Main extends Activity {
         p.show();
     }
     void writeDocument(int code,String data,String name){
+        writeBytes(code,data.getBytes(StandardCharsets.UTF_8),name);
+    }
+    void writeBytes(int code,byte[] data,String name){
         outbound=data;
-        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(code==22?"text/markdown":"application/json")
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(code==22?"text/markdown":name.endsWith(".ae")?"application/octet-stream":"application/json")
             .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY,true).putExtra(Intent.EXTRA_TITLE,name),code);
     }
     void backups(){
@@ -857,17 +860,18 @@ public class Main extends Activity {
         note.setText(chats.get("memory",""));
         s.item("Save memory",()->{try{chats.put("memory",note.getText().toString());}catch(Exception e){notice("Could not encrypt memory");return;}notice("Local memory saved");});
         s.block("Save a plain JSON backup to a private device folder. It includes your name, memory, conversations and usage. It excludes keys and model files.");
-        s.item("Export backup",()->{
+        s.item("Protect with passphrase",()->passphrase(null));
+        s.item("Export plaintext JSON",()->{
             try{writeDocument(21,Archive.export(chats.snapshot()),"Aether-backup.json");}catch(Exception e){notice("Could not create backup.");}
         });
-        s.item("Restore from device",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_LOCAL_ONLY,true),23));
+        s.item("Restore from device",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true),23));
         s.show();
     }
     void documentResult(int id,Uri uri){
         if(id!=23){
-            String data=outbound;outbound="";
-            if(data.isEmpty()){notice("Retry export");return;}
-            task("Saving…",()->{try(OutputStream o=getContentResolver().openOutputStream(uri,"wt")){o.write(data.getBytes(StandardCharsets.UTF_8));}return "Saved on device";});
+            byte[] data=outbound;outbound=null;
+            if(data==null){notice("Retry export");return;}
+            task("Saving…",()->{try(OutputStream o=getContentResolver().openOutputStream(uri,"wt")){o.write(data);}return "Saved on device";});
             return;
         }
         task("Checking backup…",()->{
@@ -877,15 +881,42 @@ public class Main extends Activity {
                     if(bytes.size()+n>32*1024*1024)throw new IOException("Backup exceeds 32 MB");bytes.write(buf,0,n);
                 }
             }
-            var data=Archive.parse(bytes.toString("UTF-8"));
+            byte[] raw=bytes.toByteArray();
+            if(raw.length>=4&&raw[0]=='A'&&raw[1]=='E'&&raw[2]=='0'&&raw[3]=='1'){
+                runOnUiThread(()->passphrase(raw));return "Encrypted backup";
+            }
+            merge(raw);return "Backup checked";
+        });
+    }
+    void passphrase(byte[] raw){
+        Sheet s=new Sheet(raw==null?"Protect with passphrase":"Unlock backup");
+        s.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        EditText field=s.field("Passphrase",true);
+        s.block("Keep your passphrase safe. Lost passphrases cannot be recovered.");
+        Button go=button(raw==null?"Encrypt and export":"Unlock",()->{
+            if(field.length()==0||busy)return;
+            char[] pass=new char[field.length()];field.getText().getChars(0,pass.length,pass,0);
+            field.setText("");s.dismiss();
+            task("Processing backup…",()->{
+                try{
+                    if(raw==null){
+                        byte[] enc=Offline.crypt(Archive.export(chats.snapshot()).getBytes(StandardCharsets.UTF_8),pass,false);
+                        runOnUiThread(()->{if(!stop)writeBytes(21,enc,"Aether-backup.ae");});
+                    }else merge(Offline.crypt(raw,pass,true));
+                    return "Backup processed";
+                }catch(Exception e){return "Check the passphrase and backup file.";}
+                finally{java.util.Arrays.fill(pass,'\0');}
+            });
+        });s.add(go);s.show();
+    }
+    void merge(byte[] raw)throws Exception{
+            var data=Archive.parse(new String(raw,StandardCharsets.UTF_8));
             runOnUiThread(()->{if(!stop)builder().setTitle("Merge this backup?")
                 .setMessage("Matching chats, name, local memory and usage totals will be overwritten. Other chats stay on this device.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Merge",(d,i)->{
                     var edit=prefs.edit();var keys=data.keys();while(keys.hasNext()){String k=keys.next();if(ChatStore.accepts(k)){try{chats.put(k,data.optString(k));}catch(Exception e){notice("Restore incomplete");return;}}else edit.putString(k,data.optString(k));}
                     edit.apply();refreshIdentity();clear();notice("Backup restored");
                 }).show();});
-            return "Backup checked";
-        });
     }
     final String[] guideNames={"Cloudflare Tunnel","GitHub Codespaces","Kaggle Notebook","Gemini","Groq","Custom API","Tor","Tailscale","Models & downloads","History & memory","Web search","Offline mode","OpenRouter","SambaNova","Mistral","NVIDIA NIM","Z.ai GLM"};
     static int guideFor(int kind){return kind<6?kind:12+kind-6;}
@@ -1993,7 +2024,7 @@ public class Main extends Activity {
     protected void onActivityResult(int id,int code,Intent data){
         super.onActivityResult(id,code,data);
         if(id==81){Toolbox receiver=picker;picker=null;if(receiver!=null&&code==RESULT_OK)receiver.receive(data);return;}
-        if(code!=RESULT_OK||data==null||data.getData()==null)return;
+        if(code!=RESULT_OK||data==null||data.getData()==null){if(id==21||id==22)outbound=null;return;}
         Uri uri=data.getData();
         if(id==24){saveAvatar(uri);return;}
         if(id>=21&&id<=23){documentResult(id,uri);return;}
