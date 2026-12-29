@@ -1723,6 +1723,7 @@ public class Main extends Activity {
             entries.sort(java.util.Comparator.comparingLong(row->Long.parseLong(row[1])));
             for(String[] e:entries){
                 String info=size(Long.parseLong(e[1]))+"  ·  "+(Catalog.lite(e[0])?"LiteRT-LM · CPU · Text":"GGUF · Q4_K_M");
+                info+=Long.parseLong(e[1])<1000000000L?" · Good for 4 GB":" · 6 GB+ recommended";
                 if(e[0].contains("abliterated"))info+=" · Uncensored variant";
                 s.link(R.drawable.ic_download,displayModel(e[0]),info,aqua,false,()->download(e));
             }
@@ -1960,13 +1961,22 @@ public class Main extends Activity {
         }
         return !stop;
     }
-    void action(){
+    void action(){action(false);}
+    void action(boolean approved){
         if(busy){stop=true;Web w=web;if(w!=null)w.cancel();notice("Stopping…");return;}
         String q=input.getText().toString().trim();if(q.isEmpty())return;
         if(tab==0){
             if(remote!=null){cloudChat(q);return;}
             if(!model().exists()){modelMenu();return;}
             if(Transfer.running){notice("Pause the transfer before local chat.");return;}
+            ActivityManager.MemoryInfo free=new ActivityManager.MemoryInfo();
+            getSystemService(ActivityManager.class).getMemoryInfo(free);
+            if(!approved&&model().length()+768L*1024*1024>free.availMem){
+                String name=current();
+                builder().setTitle("Limited free memory").setMessage("Available "+size(free.availMem)+". Model "+size(model().length())+" plus around 768 MiB of working space. Android may close Aether.")
+                    .setPositiveButton("Try anyway",(d,i)->{if(!busy&&remote==null&&tab==0&&name.equals(current()))action(true);})
+                    .setNegativeButton("Cancel",null).show();return;
+            }
             if(q.length()>6000){notice("Shorten your message.");return;}
             input.setText("");bubble("YOU",q);reply=bubblePlain("AETHER","Loading…");tokens=new ReplyBuffer();lastDraw=0;
             String name=current();
