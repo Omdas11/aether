@@ -15,6 +15,9 @@ public class LocalCheck {
         ReplyBuffer stream=new ReplyBuffer();StringBuilder seen=new StringBuilder();
         for(byte b:"Hi 👀 你好".getBytes(java.nio.charset.StandardCharsets.UTF_8)){stream.write(b);seen.append(stream.delta());}
         check(seen.toString().equals("Hi 👀 你好"));
+        var turns=Prompt.recent(java.util.Arrays.asList(new String[]{"YOU","one"},new String[]{"AETHER","two"},new String[]{"YOU","three"},new String[]{"AETHER","four"}),"three","four");
+        check(turns.size()==2&&Prompt.build("Qwen3","",turns,"five",0).contains("one"));
+        check(Prompt.recent(java.util.Arrays.asList(new String[]{"YOU","a"},new String[]{"AETHER","b".repeat(1200)}),"a","b".repeat(1200)).isEmpty());
         CpuHistory cpu=new CpuHistory();
         cpu.add(0,89);cpu.add(1500,31);cpu.add(301000,12);
         check(cpu.recentPeak()==31&&cpu.peak==89);

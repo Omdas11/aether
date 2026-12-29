@@ -21,12 +21,15 @@ final class LiteChat {
     static ConversationConfig config(String memory,String previous,String answer,int[] settings){
         List<Message> history=answer.isEmpty()?Collections.emptyList():
             Arrays.asList(Message.Companion.user(previous),Message.Companion.model(answer));
+        return conversation(memory,history,settings);
+    }
+    private static ConversationConfig conversation(String memory,List<Message> history,int[] settings){
         SamplerConfig sampler=new SamplerConfig(settings[2],settings[3]/100d,settings[0]/100d,
             ThreadLocalRandom.current().nextInt(Integer.MAX_VALUE));
         return new ConversationConfig(memory.isEmpty()?null:Contents.Companion.of(memory),
             history,Collections.emptyList(),sampler,false);
     }
-    String reply(Main app,String query,int[] settings,int count){
+    String reply(Main app,String query,int[] settings,int count,List<String[]> turns){
         try{
             if(engine==null||threads!=count){
                 release();
@@ -37,7 +40,12 @@ final class LiteChat {
                 threads=count;
             }
             if(app.stop)return "Stopped";
-            ConversationConfig cfg=config(app.chats.get("memory",""),app.previous,app.previousAnswer,settings);
+            List<Message> history=new ArrayList<>();
+            for(String[] t:turns){
+                history.add(Message.Companion.user(t[0]));
+                history.add(Message.Companion.model(t[1]));
+            }
+            ConversationConfig cfg=conversation(app.chats.get("memory",""),history,settings);
             try(Conversation chat=engine.createConversation(cfg)){
                 CountDownLatch done=new CountDownLatch(1);
                 AtomicBoolean failed=new AtomicBoolean();

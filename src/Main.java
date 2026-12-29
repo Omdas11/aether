@@ -708,7 +708,7 @@ public class Main extends Activity {
             "Keeps the most likely tokens until their combined probability reaches this value. At 0.90 that means 90% of the probability after Top K. Lower values narrow the choices. 1.00 turns this filter off.",
             "By default the model decides when to stop. You can set a token budget or stop manually. Very long answers can lose earlier details as the context rolls forward."
         };
-        if(Catalog.lite(name))help[4]="Gemma 4 shares 4096 tokens between the prompt, previous turn and reply. A shorter history leaves more room for output.";
+        if(Catalog.lite(name))help[4]="Gemma 4 shares 4096 tokens between the prompt, recent turns and reply. A shorter history leaves more room for output.";
         int[] values=parameters(name),min={0,100,1,5},max={150,150,100,100};
         String[] labels={"Temperature","Repeat penalty · 128 tokens","Top K","Top P","Reply tokens"};
         for(int i=0;i<values.length;i++){
@@ -1978,12 +1978,13 @@ public class Main extends Activity {
                     .setNegativeButton("Cancel",null).show();return;
             }
             if(q.length()>6000){notice("Shorten your message.");return;}
+            var turns=Prompt.recent(msgs,previous,previousAnswer);
             input.setText("");bubble("YOU",q);reply=bubblePlain("AETHER","Loading…");tokens=new ReplyBuffer();lastDraw=0;
             String name=current();
             int limit=Prompt.thinking(name)?budgets[level]:0;
             int[] config=parameters(name);
             stats=new int[3];
-            String prompt=Catalog.lite(name)?"":Prompt.build(name,chats.get("memory",""),previous,previousAnswer,q,limit);
+            String prompt=Catalog.lite(name)?"":Prompt.build(name,chats.get("memory",""),turns,q,limit);
             int threads=threadCount();
             if(prefs.getBoolean("dev.awake",false))getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             task("On device • "+threads+(threads==1?" thread":" threads"),()->{
@@ -1991,9 +1992,9 @@ public class Main extends Activity {
                 inferenceStart=SystemClock.elapsedRealtime();firstToken=-1;
                 boolean useLite=Catalog.lite(name);
                 if(!useLite)lite.release();else releaseGguf();
-                String err=useLite?lite.reply(this,q,config,threads):generate(model().getAbsolutePath(),prompt.getBytes(StandardCharsets.UTF_8),limit,stats,
+                String err=useLite?lite.reply(this,q,config,threads,turns):generate(model().getAbsolutePath(),prompt.getBytes(StandardCharsets.UTF_8),limit,stats,
                     config[0]/100f,config[1]/100f,config[2],config[3]/100f,config[4],threads);
-                if(!useLite&&!stop&&err!=null&&err.startsWith("Context full")&&!previousAnswer.isEmpty()){
+                if(!useLite&&!stop&&err!=null&&err.startsWith("Context full")&&!turns.isEmpty()){
                     String shorter=Prompt.build(name,chats.get("memory",""),"","",q,limit);
                     err=generate(model().getAbsolutePath(),shorter.getBytes(StandardCharsets.UTF_8),limit,stats,
                         config[0]/100f,config[1]/100f,config[2],config[3]/100f,config[4],threads);
