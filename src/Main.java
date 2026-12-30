@@ -1245,7 +1245,8 @@ public class Main extends Activity {
     void drawer(){
         if(!busy)saveChat();
         Popup p=new Popup("Aether",true);
-        p.note("Preview 0.15.0");
+        p.note("Preview 0.16.0");
+        p.add(R.drawable.ic_hub,"AI workspace","ChatGPT • Kaggle • Terminal",false,this::workspace);
         p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
         p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
         p.section("CHATS");
@@ -1345,7 +1346,7 @@ public class Main extends Activity {
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
         s.caption("RUNTIME");
-        s.block("Aether 0.15.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.16.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1434,7 +1435,65 @@ public class Main extends Activity {
             prefs.edit().putBoolean("secureScreen",on).apply();protect(getWindow());protect(s.getWindow());
         });s.add(privacy);
         s.block("Regular chats are saved on this device. The private Tor reader blocks screenshots and clears its session when closed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.15.0 PREVIEW");s.show();
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.16.0 PREVIEW");s.show();
+    }
+    void browserModes(){
+        Sheet s=new Sheet("Browser privacy");
+        s.link(R.drawable.ic_public,"Normal","Direct HTTPS • JavaScript, cookies and persistent site storage",lavender,false,()->{
+            if(mode!=1){notice("Choose direct HTTPS first");choose();return;}
+            startActivity(new Intent(this,StandardWeb.class).putExtra("secure",prefs.getBoolean("secureScreen",true)));
+        });
+        s.link(R.drawable.ic_lock,"Isolated","Direct HTTPS • Scripts off, filtered requests, no normal browser cookies",aqua,false,()->NormalBrowser.open(this));
+        s.item("Private Tor browser",torPanel::open);
+        s.block("Direct modes expose your network address. Use Tor for separate routing. Some logins require your system browser.");
+        s.show();
+    }
+    void workspace(){
+        Sheet s=new Sheet("AI workspace");
+        s.caption("CHATGPT");
+        s.item("Open ChatGPT ↗",()->openBrowser("https://chatgpt.com/"));
+        s.item("Connect OpenAI API",()->{
+            if(mode==0){choose();return;}
+            Sheet auth=new Sheet("OpenAI API");
+            auth.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            auth.block("Separate API billing applies. Enter an OpenAI API key for this session. Choose a Chat Completions model. ChatGPT history and subscription access stay separate.");
+            EditText token=auth.field("OpenAI API key",true);
+            TextView feedback=auth.block("https://api.openai.com/v1");
+            auth.add(button("Fetch models",()->{
+                if(token.length()==0){token.setError("Enter a key");return;}
+                try{verify(5,new Cloud(5,"https://api.openai.com/v1",token.getText().toString().trim(),"",""),auth,feedback,false);}
+                catch(Exception e){feedback.setText("Check the API key");}
+            }));
+            auth.item("Manage API keys ↗",()->openBrowser("https://platform.openai.com/api-keys"));
+            auth.show();
+        });
+        s.caption("KAGGLE");
+        s.item("Session controls & hardware",()->configure(2));
+        s.item("Notebook library",this::notebookLibrary);
+        s.item("Open Kaggle ↗",()->openBrowser("https://www.kaggle.com/code"));
+        s.caption("ON DEVICE");
+        s.item("Terminal",()->new Console(this));
+        s.item("Download models",this::downloads);
+        s.item("Browser privacy",this::browserModes);
+        s.show();
+    }
+    String exporting;
+    void notebookLibrary(){
+        Sheet s=new Sheet("Notebook library");
+        s.block("Save an .ipynb file, then import it into a private Kaggle notebook. AI weights download on Kaggle. Only the chat template connects to Aether.");
+        String[] names={"Aether","Study","Data","Speech"};
+        String[] notes={"Qwen3-8B chat • T4 • Requires secrets and HTTPS route","Study notes • FLAN-T5 • CPU","Explore a CSV • CPU • No model","Transcribe WAV • Whisper Small • CPU or GPU"};
+        for(int i=0;i<names.length;i++){
+            String name=names[i]+".ipynb";
+            s.link(R.drawable.ic_download,name,notes[i],aqua,false,()->{
+                exporting=name;
+                try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name),82);}
+                catch(ActivityNotFoundException unavailable){notice("No document picker available");}
+            });
+        }
+        s.item("Import in Kaggle ↗",()->openBrowser("https://www.kaggle.com/code"));
+        s.show();
     }
     void tools(){
         if(busy)return;
@@ -1444,7 +1503,9 @@ public class Main extends Activity {
         for(int i=0;i<4;i++){int k=i;
             p.add(icons[i],new String[]{"Chat","Search the web","Read a page","Download"}[i],notes[i],tab==i,()->{switchTab(k);if(k>0&&mode==0)choose();else input.requestFocus();});
         }
-        p.add(R.drawable.ic_public,"HTTPS browser","Direct · Ad and tracker blocking",false,()->NormalBrowser.open(this));
+        p.add(R.drawable.ic_public,"Browser privacy","Normal or isolated",false,this::browserModes);
+        p.add(R.drawable.ic_hub,"AI workspace","ChatGPT, Kaggle and downloads",false,this::workspace);
+        p.add(R.drawable.ic_memory,"Terminal","Run or ask AI",false,()->new Console(this));
         p.add(R.drawable.ic_language,"Private Tor browser","HTTPS and approved .onion pages · Local chat only",false,torPanel::open);
         p.add(R.drawable.ic_description,"Recap","Summarize the last page or search",false,()->{
             if(last.isEmpty()){notice("Read a page or search first.");return;}
@@ -1499,7 +1560,7 @@ public class Main extends Activity {
             s.caption("YOUR SERVER");
             service(s,5);service(s,0);service(s,1);
             s.caption("NOTEBOOKS");
-            service(s,2);
+            service(s,2);s.item("Notebook library",this::notebookLibrary);
             s.block("Cloud chat sends new prompts and the previous cloud turn to your server. Local chat stays on the phone. Kaggle sessions run separately.");
             s.show();return;
         }
@@ -2095,6 +2156,18 @@ public class Main extends Activity {
         if(id==81){Toolbox receiver=picker;picker=null;if(receiver!=null&&code==RESULT_OK)receiver.receive(data);return;}
         if(code!=RESULT_OK||data==null||data.getData()==null){if(id==21||id==22)outbound=null;return;}
         Uri uri=data.getData();
+        if(id==82){
+            String file=exporting;exporting=null;
+            if(file==null){notice("Choose the notebook again");return;}
+            task("Saving notebook…",()->{
+                try(InputStream in=getAssets().open("notebooks/"+file);OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    if(out==null)return "Could not open destination";
+                    byte[] buffer=new byte[4096];
+                    for(int n;(n=in.read(buffer))!=-1;)out.write(buffer,0,n);
+                }catch(Exception e){return "Could not save notebook";}
+                return "Saved "+file;
+            });return;
+        }
         if(id==24){saveAvatar(uri);return;}
         if(id>=21&&id<=23){documentResult(id,uri);return;}
         if(id==1&&Transfer.running){notice("Pause the model transfer first.");return;}

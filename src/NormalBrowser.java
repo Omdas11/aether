@@ -27,14 +27,14 @@ final class NormalBrowser {
 
     static void open(Main a){
         if(a.mode!=1){
-            Main.Sheet s=a.new Sheet("HTTPS browser");
+            Main.Sheet s=a.new Sheet("Isolated browser");
             s.block("This browser connects directly over HTTPS. Choose HTTPS in Connections to use it. For Tor, open the private browser.");
             s.item("Connections",a::choose);s.item("Private Tor browser",a.torPanel::open);s.show();return;
         }
         try{new NormalBrowser(a);}catch(RuntimeException e){a.notice("Android System WebView is unavailable.");}
     }
     NormalBrowser(Main a){
-        app=a;window=a.new Sheet("HTTPS browser");
+        app=a;window=a.new Sheet("Isolated browser");
         view=new WebView(app);
         address=window.field("Search or enter an HTTPS address",false);
         address.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);

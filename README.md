@@ -1,4 +1,4 @@
-# Aether • Android 0.15.0 preview
+# Aether • Android 0.16.0 local preview
 
 [Download Preview 0.15.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.15.0-preview/dist/Aether-0.15.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
@@ -87,11 +87,19 @@ For compatible servers, Aether fetches /models and sends non-streaming requests 
 
 Navigation is informed by the [Android Reply Material sample](https://github.com/android/compose-samples/tree/main/Reply). Native Android Views implement the layout. Manrope and Material Icons notices are in assets.
 
+## AI workspace
+
+Open the drawer → AI workspace. Open ChatGPT launches the website in your external browser. Connect OpenAI API uses a temporary API key with separate billing. Select a model compatible with Chat Completions. The model list can include unsupported endpoints.
+
+Use Notebook library to export small templates for Qwen chat, study summaries, CSV analysis or audio transcription. See [Kaggle setup](kaggle/README.md) before starting a GPU session. Models download separately. The local preview has a distinct package and signing certificate. Keep your previous installation for access to its data.
+
+Terminal runs one confirmed shell command at a time in an Android isolated service. Devices may restrict shell execution. Standard input closes immediately. Stop targets the shell process and may leave child processes. Avoid untrusted commands. Ask AI copies the input to the chat composer for review. It never runs a reply. For persistent sessions and packages, use Open Termux.
+
 ## Direct HTTPS browser
 
-Choose Connections → HTTPS, then the chat sliders → HTTPS browser. Enter a domain, HTTPS URL or search terms. Searches go to DuckDuckGo. This is a direct connection. Websites can see your public IP. The separate Tor browser remains available without switching to direct HTTPS.
+Choose Connections → HTTPS, then AI workspace → Browser privacy. Normal allows JavaScript, third-party cookies and persistent storage in a separate WebView profile. Searches use Google. Clear cookies & cache signs you out but other storage may remain. Some websites require an external browser. Isolated uses DuckDuckGo for searches. This is a direct connection. Websites can see your public IP. The separate Tor browser remains available without switching to direct HTTPS.
 
-Android WebView displays pages with images, stylesheets and zoom. The built-in filter checks local ad and analytics domain rules and common tracking paths. It also blocks third-party cookies and sends Global Privacy Control and Do Not Track signals. The counter includes rejected and unavailable requests. Block lists cannot catch all first-party tracking or ads. JavaScript stays off. POST forms, accounts, downloads and dynamic sites may not work. No page content is passed to chat.
+In Isolated mode Android WebView displays pages with images, stylesheets and zoom. The built-in filter checks local ad and analytics domain rules and common tracking paths. It also blocks third-party cookies and sends Global Privacy Control and Do Not Track signals. The counter includes rejected and unavailable requests. Block lists cannot catch all first-party tracking or ads. JavaScript stays off. POST forms, accounts, downloads and dynamic sites may not work. No page content is passed to chat.
 
 TLS protects requests and responses in transit to HTTPS servers with certificate and hostname checks. It does not hide traffic metadata, encrypt system DNS or protect data from the destination site. Only the configured browser traffic is covered. Tor-mode external links require confirmation before opening outside Aether.
 
