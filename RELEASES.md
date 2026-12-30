@@ -1,3 +1,14 @@
+## Aether 0.16.1 · Android 12+ ARM64
+
+This signed build updates 0.16.0 and Preview 0.15.0. Back up important chats before upgrading.
+
+- Removed the ChatGPT and OpenAI provider shortcuts.
+- Choose AI workspace → Deploy & run to submit a private Kaggle batch job directly. Read the template descriptions or save the files for editing. Interactive model serving remains a separate setup.
+- Open Terminal → Connect Termux for an interactive command line in Aether using your installed Termux environment. Follow the one-time Python and permission instructions in the app. Only trusted apps should have permission to run Termux commands.
+- Normal mode opens direct HTTPS links in Aether with JavaScript, uploads, fullscreen video, a desktop option and Android-managed downloads. Website restrictions on embedded browsers still apply.
+
+Tests cover host-side policy, request construction, loopback proxy behavior, terminal rendering and shell state. Physical Android testing and live Kaggle verification remain pending.
+
 ## Aether 0.16.0 for Android 12 and newer, ARM64
 
 Install Aether-0.16.0.apk over Preview 0.15.0. Back up important chats first. Aether Lab and Alpha remain separate installations.

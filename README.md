@@ -1,4 +1,4 @@
-# Aether • Android 0.16.0
+# Aether • Android 0.16.1
 
 [Download Preview 0.15.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.15.0-preview/dist/Aether-0.15.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
@@ -81,7 +81,7 @@ Aether saves after a successful model list or notebook check. For fallback model
 - **Custom API** accepts an OpenAI-compatible HTTPS base URL including any required path such as /v1 and an optional bearer token.
 - **Cloudflare Tunnel** accepts an existing HTTPS URL for an OpenAI-compatible server behind your tunnel. Use a model API key or Cloudflare Access service credentials if required. Configure the Access policy on your server. Never enter a tunnel management token.
 - **GitHub Codespaces** accepts an existing forwarded URL (https://NAME-PORT.app.github.dev) with its Codespace GITHUB_TOKEN. Use only your own trusted Codespace. A model server token can be supplied separately. See [GitHub port forwarding](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace).
-- **Kaggle Notebook** accepts owner/notebook-slug and a Kaggle API token. Request a T4, cancel by session ID and refresh weekly accelerator usage. For Qwen3-8B chat and live hardware snapshots, follow the [private notebook setup](kaggle/README.md). Running cells requires Kaggle. Disconnecting leaves compute active.
+- **Kaggle Notebook** accepts owner/notebook-slug and a Kaggle API token. Request a T4, cancel by session ID and refresh weekly accelerator usage. For Qwen3-8B chat and live hardware snapshots, follow the [private notebook setup](kaggle/README.md). Interactive sessions require manual cell execution. Batch jobs run automatically. Disconnecting leaves compute active.
 
 For compatible servers, Aether fetches /models and sends non-streaming requests to /chat/completions. Gemini uses generateContent. Switching models keeps the open chat on this device; only the selected cloud session's own previous turn is sent with a new prompt, never your local history. Remaining quota appears only when providers expose supported rate-limit headers. Menu → Help explains setup. Only new prompts and one previous cloud exchange are sent. Local thinking limits are hidden during cloud chat. Provider-reported usage is counted when available. Disconnect and Offline end active connections while keeping saved credentials. Screenshots are disabled on credential forms and in the Tor reader.
 
@@ -89,15 +89,23 @@ Navigation is informed by the [Android Reply Material sample](https://github.com
 
 ## AI workspace
 
-Open the drawer → AI workspace. Open ChatGPT launches the website in your external browser. Connect OpenAI API uses a temporary API key with separate billing. Select a model compatible with Chat Completions. The model list can include unsupported endpoints.
+Open the drawer → AI workspace → Deploy & run. Download a template for editing or submit a private Kaggle batch job. Supply a username and API token, or use the current Kaggle connection. A prompt or passage becomes part of the notebook source. Never submit secrets. For data jobs, enter a dataset reference such as owner/slug. Kaggle charges GPU quota where applicable. Use Refresh saved job status and Open in Kaggle to see results.
 
-Use Notebook library to export small templates for Qwen chat, study summaries, CSV analysis or audio transcription. See [Kaggle setup](kaggle/README.md) before starting a GPU session. Models download separately. Aether 0.16.0 updates the Preview installation. Aether Lab remains separate.
+- Qwen generates an answer and writes answer.txt on GPU.
+- Study summarizes a short passage on CPU.
+- Data profiles the first CSV from a dataset on CPU.
+- Speech transcribes the first WAV on GPU.
+- Aether serves interactive chat and requires manual [Kaggle setup](kaggle/README.md).
 
-Terminal runs one confirmed shell command at a time in an Android isolated service. Devices may restrict shell execution. Standard input closes immediately. Stop targets the shell process and may leave child processes. Avoid untrusted commands. Ask AI copies the input to the chat composer for review. It never runs a reply. For persistent sessions and packages, use Open Termux.
+## Terminal
+
+Install and initialize Termux from its official distribution. In Aether open Terminal, copy the setup commands, run them in Termux and grant Aether the Run commands permission. Connect Termux starts a Python PTY in Termux through its official command service. The embedded xterm.js renderer uses a separate local WebView. No website or model can dispatch commands. Closing the panel ends the shell. Use tmux for longer sessions.
+
+Termux uses its own permissions, storage and network regardless of Aether's network mode. Only grant the command permission to trusted apps. To disable integration revoke the permission, set allow-external-apps=false in ~/.termux/termux.properties and run termux-reload-settings. The separate basic shell still offers isolated one-shot commands and AI drafting.
 
 ## Direct HTTPS browser
 
-Choose Connections → HTTPS, then AI workspace → Browser privacy. Normal allows JavaScript, third-party cookies and persistent storage in a separate WebView profile. Searches use Google. Clear cookies & cache signs you out but other storage may remain. Some websites require an external browser. Isolated uses DuckDuckGo for searches. This is a direct connection. Websites can see your public IP. The separate Tor browser remains available without switching to direct HTTPS.
+Choose Connections → HTTPS, then AI workspace → Browser privacy. Normal allows JavaScript, third-party cookies and persistent storage in a separate WebView profile. Normal mode also supports file selection, full-screen media, desktop view and direct HTTPS downloads through Android Download Manager. These downloads can continue after closing Aether. Searches use Google. Clear cookies & cache signs you out but other storage may remain. Some websites require an external browser. Isolated uses DuckDuckGo for searches. This is a direct connection. Websites can see your public IP. The separate Tor browser remains available without switching to direct HTTPS.
 
 In Isolated mode Android WebView displays pages with images, stylesheets and zoom. The built-in filter checks local ad and analytics domain rules and common tracking paths. It also blocks third-party cookies and sends Global Privacy Control and Do Not Track signals. The counter includes rejected and unavailable requests. Block lists cannot catch all first-party tracking or ads. JavaScript stays off. POST forms, accounts, downloads and dynamic sites may not work. No page content is passed to chat.
 

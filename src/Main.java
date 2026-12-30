@@ -936,7 +936,7 @@ public class Main extends Activity {
     final String[] guides={
         "1. Start an OpenAI-compatible API on your own computer. Check that /v1/models returns a model list.\n\n2. In Cloudflare Zero Trust, set up a tunnel, install its connector on that computer and publish a hostname pointing at your local server. Protect the hostname with an Access service policy.\n\n3. Enter the HTTPS hostname, model key if needed and Access service ID and secret. Do not paste your tunnel token.",
         "1. Start a Codespace and run your inference server there. In Ports, forward the server port as Private.\n\n2. Copy the forwarded HTTPS URL ending in .app.github.dev. Use the temporary GITHUB_TOKEN belonging to that Codespace and, if needed, your server key.\n\n3. Fetch models. Keep the Codespace running while chatting. Restarted spaces may need fresh credentials.",
-        "1. Open a saved notebook on kaggle.com/code. Copy owner/notebook-slug from its address.\n\n2. Generate an API token in Kaggle account settings. Enter both values and check status.\n\n3. Return here for session controls. Run cells in Kaggle. Stop requires the numeric kernel session ID. A T4 request can consume quota. Notebook job status does not verify an interactive GPU session.",
+        "Open AI workspace → Deploy & run. Pick a template, enter your Kaggle username and API token, then supply a prompt or dataset. The private job runs all cells. Refresh saved status and open Kaggle for outputs.\n\nFor an existing notebook, enter owner/slug and the token. Start T4 requests interactive compute only. Run its cells in Kaggle. Stop requires the numeric session ID. GPU use consumes quota.",
         "Create an API key in Google AI Studio. Select HTTPS or Tor, enter your key here and fetch models. Pick a model supporting generateContent. For Google Search, select Gemini grounding in Search settings and use the Search tool. Google may charge for requests. Check account limits in AI Studio.",
         "Create a key at console.groq.com/keys. Paste it and fetch models. Select a chat model. Other listed models may only support audio or another task. Remaining requests and tokens appear when Groq supplies rate-limit headers.",
         "Use an OpenAI-compatible HTTPS base URL including the API prefix, for example https://api.example.org/v1. Enter a bearer key if required. Aether calls /models and /chat/completions. Only use endpoints you trust. A free tier depends on the provider.",
@@ -1229,6 +1229,7 @@ public class Main extends Activity {
     }
     public void onRequestPermissionsResult(int id,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(id,permissions,grants);
+        if(id==92){if(grants.length>0&&grants[0]==0)new TermSession(this);else notice("Termux permission denied");return;}
         if(id==77&&awaiting>=0&&mode!=0){int i=awaiting;awaiting=-1;startTransfer(i);}
     }
     Button isolate;
@@ -1245,8 +1246,8 @@ public class Main extends Activity {
     void drawer(){
         if(!busy)saveChat();
         Popup p=new Popup("Aether",true);
-        p.note("Aether 0.16.0");
-        p.add(R.drawable.ic_hub,"AI workspace","ChatGPT • Kaggle • Terminal",false,this::workspace);
+        p.note("Aether 0.16.1");
+        p.add(R.drawable.ic_hub,"AI workspace","Kaggle • Browser • Terminal",false,this::workspace);
         p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
         p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
         p.section("CHATS");
@@ -1346,7 +1347,7 @@ public class Main extends Activity {
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
         s.caption("RUNTIME");
-        s.block("Aether 0.16.0  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.16.1  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1435,7 +1436,7 @@ public class Main extends Activity {
             prefs.edit().putBoolean("secureScreen",on).apply();protect(getWindow());protect(s.getWindow());
         });s.add(privacy);
         s.block("Regular chats are saved on this device. The private Tor reader blocks screenshots and clears its session when closed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.16.0");s.show();
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.16.1");s.show();
     }
     void browserModes(){
         Sheet s=new Sheet("Browser privacy");
@@ -1450,50 +1451,95 @@ public class Main extends Activity {
     }
     void workspace(){
         Sheet s=new Sheet("AI workspace");
-        s.caption("CHATGPT");
-        s.item("Open ChatGPT ↗",()->openBrowser("https://chatgpt.com/"));
-        s.item("Connect OpenAI API",()->{
-            if(mode==0){choose();return;}
-            Sheet auth=new Sheet("OpenAI API");
-            auth.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            auth.block("Separate API billing applies. Enter an OpenAI API key for this session. Choose a Chat Completions model. ChatGPT history and subscription access stay separate.");
-            EditText token=auth.field("OpenAI API key",true);
-            TextView feedback=auth.block("https://api.openai.com/v1");
-            auth.add(button("Fetch models",()->{
-                if(token.length()==0){token.setError("Enter a key");return;}
-                try{verify(5,new Cloud(5,"https://api.openai.com/v1",token.getText().toString().trim(),"",""),auth,feedback,false);}
-                catch(Exception e){feedback.setText("Check the API key");}
-            }));
-            auth.item("Manage API keys ↗",()->openBrowser("https://platform.openai.com/api-keys"));
-            auth.show();
-        });
         s.caption("KAGGLE");
         s.item("Session controls & hardware",()->configure(2));
-        s.item("Notebook library",this::notebookLibrary);
-        s.item("Open Kaggle ↗",()->openBrowser("https://www.kaggle.com/code"));
+        s.item("Deploy & run • Notebook library",this::notebookLibrary);
+        s.item("Open Kaggle",()->openBrowser("https://www.kaggle.com/code"));
         s.caption("ON DEVICE");
-        s.item("Terminal",()->new Console(this));
+        s.item("Terminal",()->TermSession.setup(this));
         s.item("Download models",this::downloads);
         s.item("Browser privacy",this::browserModes);
         s.show();
     }
     String exporting;
     void notebookLibrary(){
-        Sheet s=new Sheet("Notebook library");
-        s.block("Save an .ipynb file, then import it into a private Kaggle notebook. AI weights download on Kaggle. Only the chat template connects to Aether.");
-        String[] names={"Aether","Study","Data","Speech"};
-        String[] notes={"Qwen3-8B chat • T4 • Requires secrets and HTTPS route","Study notes • FLAN-T5 • CPU","Explore a CSV • CPU • No model","Transcribe WAV • Whisper Small • CPU or GPU"};
+        Sheet s=new Sheet("Kaggle notebooks");
+        s.block("Deploy a new private notebook and run all cells on Kaggle, or download the file to edit it yourself. Results appear in the saved run.");
+        String[] names={"Qwen","Study","Data","Speech","Aether"};
+        String[] notes={"Qwen3-8B • GPU\nAnswer a prompt and save answer.txt. Loads the model in 4-bit precision.",
+            "Study notes • CPU\nSummarize a short passage with FLAN-T5. Best for a few paragraphs.",
+            "CSV explorer • CPU\nSummarize columns and missing values for up to 10,000 rows of the first CSV in a Kaggle dataset.",
+            "Whisper Small • GPU\nTranscribe the first WAV recording in a Kaggle dataset.",
+            "Interactive Qwen server\nManual setup only. Requires Kaggle Secrets and a private HTTPS route. See the first cell."};
         for(int i=0;i<names.length;i++){
-            String name=names[i]+".ipynb";
-            s.link(R.drawable.ic_download,name,notes[i],aqua,false,()->{
+            String template=names[i],name=template+".ipynb";
+            s.block(notes[i]);
+            LinearLayout row=line();s.add(row);
+            if(i<4)flex(row,button("Deploy & run",()->{s.dismiss();deployForm(template);}));
+            flex(row,button("Download",()->{
                 exporting=name;
                 try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name),82);}
                 catch(ActivityNotFoundException unavailable){notice("No document picker available");}
-            });
+            }));
         }
-        s.item("Import in Kaggle ↗",()->openBrowser("https://www.kaggle.com/code"));
         s.show();
+    }
+    void deployForm(String template){
+        if(mode==0){
+            builder().setTitle("Enable direct HTTPS?").setMessage("Kaggle requires a network connection.")
+                .setNegativeButton("Stay offline",null).setPositiveButton("Enable HTTPS",(d,i)->{selectMode(1);deployForm(template);}).show();
+            return;
+        }
+        Sheet s=new Sheet("Run "+template);
+        s.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        Cloud existing=notebook;
+        EditText user=s.field("Kaggle username",false);
+        EditText token=s.field("Kaggle API token",true);
+        if(existing!=null){
+            user.setText(existing.address.split("/")[0]);
+            token.setHint("Blank uses connected Kaggle token");
+        }
+        boolean dataset=template.equals("Data")||template.equals("Speech");
+        boolean gpu=template.equals("Qwen")||template.equals("Speech");
+        EditText data=s.field(dataset?"Dataset owner/slug":template.equals("Qwen")?"Prompt":"Text to summarize",false);
+        if(!dataset){data.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);data.setMinLines(3);}
+        String slug="aether-"+template.toLowerCase(java.util.Locale.ROOT)+"-"+java.util.UUID.randomUUID().toString().substring(0,10);
+        s.block("New private notebook • "+slug+"\n"+(gpu?"GPU quota will be used":"CPU")+
+            (template.equals("Data")?" • Internet off":" • Internet on")+"\nYour input is saved in the notebook on Kaggle. Do not enter secrets.");
+        TextView feedback=s.block("Ready");
+        Button run=button("Deploy & run",()->{
+            if(busy||!ready())return;
+            final Cloud job;
+            String value=data.getText().toString().trim();
+            if(dataset?!value.matches("[A-Za-z0-9_-]+/[A-Za-z0-9_-]+"):value.isEmpty()||value.length()>12000){
+                data.setError(dataset?"Use owner/slug":"Enter 1–12000 characters");return;
+            }
+            String key=token.getText().toString().trim();
+            try{job=new Cloud(2,user.getText().toString().trim()+"/"+slug,key.isEmpty()&&existing!=null?existing.key:key,"","");}
+            catch(Exception invalid){feedback.setText("Check username and token");return;}
+            Web request=new Web(mode,routes.port());web=request;
+            feedback.setText("Submitting…");
+            task("Submitting notebook…",()->{
+                String result;
+                try(InputStream in=getAssets().open("notebooks/"+template+".ipynb")){
+                    ByteArrayOutputStream content=new ByteArrayOutputStream();
+                    byte[] buf=new byte[4096];
+                    for(int n;(n=in.read(buf))!=-1;)content.write(buf,0,n);
+                    result=job.deploy(request,template,content.toString("UTF-8"),value);
+                }catch(Exception e){
+                    runOnUiThread(()->feedback.setText("Submission unconfirmed. Check Kaggle before retrying. HTTP "+request.status));
+                    return "Check Kaggle for "+slug;
+                }
+                runOnUiThread(()->{
+                    if(mode==0||stop||isDestroyed())return;
+                    notebook=job;notebookStatus="Submitted • "+job.address;
+                    if(s.isShowing()){s.dismiss();configure(2);}
+                });
+                return result;
+            });
+        });
+        s.add(run);s.show();
     }
     void tools(){
         if(busy)return;
@@ -1504,8 +1550,8 @@ public class Main extends Activity {
             p.add(icons[i],new String[]{"Chat","Search the web","Read a page","Download"}[i],notes[i],tab==i,()->{switchTab(k);if(k>0&&mode==0)choose();else input.requestFocus();});
         }
         p.add(R.drawable.ic_public,"Browser privacy","Normal or isolated",false,this::browserModes);
-        p.add(R.drawable.ic_hub,"AI workspace","ChatGPT, Kaggle and downloads",false,this::workspace);
-        p.add(R.drawable.ic_memory,"Terminal","Run or ask AI",false,()->new Console(this));
+        p.add(R.drawable.ic_hub,"AI workspace","Kaggle, terminal and downloads",false,this::workspace);
+        p.add(R.drawable.ic_memory,"Terminal","Interactive Termux shell",false,()->TermSession.setup(this));
         p.add(R.drawable.ic_language,"Private Tor browser","HTTPS and approved .onion pages · Local chat only",false,torPanel::open);
         p.add(R.drawable.ic_description,"Recap","Summarize the last page or search",false,()->{
             if(last.isEmpty()){notice("Read a page or search first.");return;}
@@ -1560,7 +1606,7 @@ public class Main extends Activity {
             s.caption("YOUR SERVER");
             service(s,5);service(s,0);service(s,1);
             s.caption("NOTEBOOKS");
-            service(s,2);s.item("Notebook library",this::notebookLibrary);
+            service(s,2);s.item("Deploy & run • Notebook library",this::notebookLibrary);
             s.block("Cloud chat sends new prompts and the previous cloud turn to your server. Local chat stays on the phone. Kaggle sessions run separately.");
             s.show();return;
         }
@@ -1604,7 +1650,7 @@ public class Main extends Activity {
         if(mode==2){builder().setTitle("This opens outside Tor.").setMessage(link)
             .setPositiveButton("Copy link",(d,i)->copyText(link,"Link copied"))
             .setNegativeButton("Open anyway",(d,i)->{if(mode!=0)launchExternal(link);}).show();return;}
-        launchExternal(link);
+        startActivity(new Intent(this,StandardWeb.class).putExtra("url",link).putExtra("secure",prefs.getBoolean("secureScreen",true)));
     }
     void launchExternal(String url){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
@@ -1635,6 +1681,7 @@ public class Main extends Activity {
         s.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         s.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if(kind==2&&notebook!=null&&!replace){
+            s.item("Deploy & run a notebook",this::notebookLibrary);
             Cloud connected=notebook;s.block("Saved job • "+notebookStatus+"\nInteractive sessions are separate.");
             TextView readings=s.block("Refresh for weekly GPU and TPU hours. For live readings connect aether-qwen3-8b via Cloudflare Tunnel or Custom API.");
             Button refresh=button("Refresh hardware usage",()->{
@@ -1655,9 +1702,9 @@ public class Main extends Activity {
                 });
             });
             s.add(refresh);
-            s.link(R.drawable.ic_language,"Open in Kaggle","Run cells or stop a session in your browser",aqua,false,()->openBrowser("https://www.kaggle.com/code/"+connected.address));
-            s.item("Refresh notebook status",()->connect(connected));
-            s.item("Start T4 session",()->builder().setTitle("Start a Kaggle session?")
+            s.link(R.drawable.ic_language,"Open in Kaggle","View saved results or manage sessions",aqua,false,()->openBrowser("https://www.kaggle.com/code/"+connected.address));
+            s.item("Refresh saved job status",()->connect(connected));
+            s.item("Start interactive T4 session",()->builder().setTitle("Start a Kaggle session?")
                 .setMessage(connected.address+" may consume your GPU quota. Internet access will be enabled. Run the cells in Kaggle. Disconnecting here will not stop billing or quota use.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Request T4",(d,i)->{
                     if(busy||!ready())return;

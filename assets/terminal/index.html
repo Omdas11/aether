@@ -1,0 +1,22 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="xterm.css">
+<style>body{margin:0;background:#101017}#shell{position:fixed;inset:4px}</style>
+<div id="shell"></div><script src="xterm.js"></script><script src="addon-fit.js"></script>
+<script>
+const term=new Terminal({fontSize:14,cursorBlink:true,scrollback:3000,theme:{background:'#101017',cursor:'#99eadb'}})
+const fit=new FitAddon.FitAddon()
+term.loadAddon(fit)
+term.open(document.querySelector('#shell'))
+let ctrl=false
+function send(data){
+  if(ctrl){ctrl=false;data=String.fromCharCode(data.toUpperCase().charCodeAt(0)&31)}
+  Session.input(data)
+}
+function size(){fit.fit();Session.resize(term.rows,term.cols)}
+term.onData(send)
+function receive(data){term.write(Uint8Array.from(atob(data),c=>c.charCodeAt(0)))}
+window.addEventListener('resize',size)
+document.addEventListener('click',()=>term.focus())
+size();term.focus()
+</script>

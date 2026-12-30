@@ -10,6 +10,28 @@ import android.net.Uri;
 /** Direct browsing uses a distinct Chromium profile from the isolated reader. */
 public final class StandardWeb extends Activity {
     static boolean initialized;
+    ValueCallback<Uri[]> files;
+    android.view.View video;
+    WebChromeClient.CustomViewCallback done;
+    LinearLayout column;
+    void endVideo(){
+        if(video==null)return;
+        ((android.view.ViewGroup)video.getParent()).removeView(video);video=null;
+        column.setVisibility(android.view.View.VISIBLE);done.onCustomViewHidden();done=null;
+    }
+    protected void onActivityResult(int id,int code,android.content.Intent data){
+        super.onActivityResult(id,code,data);
+        if(id!=51||files==null)return;
+        java.util.ArrayList<Uri> chosen=new java.util.ArrayList<>();
+        if(code==RESULT_OK&&data!=null){
+            android.content.ClipData clip=data.getClipData();
+            if(clip!=null)for(int i=0;i<clip.getItemCount();i++)chosen.add(clip.getItemAt(i).getUri());
+            else chosen.add(data.getData());
+        }
+        chosen.removeIf(u->u==null||!"content".equals(u.getScheme()));
+        ValueCallback<Uri[]> callback=files;files=null;
+        callback.onReceiveValue(chosen.isEmpty()?null:chosen.toArray(new Uri[0]));
+    }
     WebView page;
     EditText address;
     static boolean allowed(Uri uri){
@@ -20,7 +42,7 @@ public final class StandardWeb extends Activity {
     public void onCreate(Bundle state){
         super.onCreate(state);
         if(!initialized){WebView.setDataDirectorySuffix("normal");initialized=true;}
-        LinearLayout column=new LinearLayout(this);
+        column=new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         LinearLayout bar=new LinearLayout(this);
         address=new EditText(this);
@@ -54,7 +76,14 @@ public final class StandardWeb extends Activity {
                     CookieManager.getInstance().flush();finish();
                 });
             }).show());
-        column.addView(actions);
+        Button desktop=new Button(this);desktop.setText("Desktop");
+        String mobile=page.getSettings().getUserAgentString();
+        desktop.setOnClickListener(v->{
+            boolean full=desktop.getText().equals("Desktop");
+            page.getSettings().setUserAgentString(full?mobile.replaceFirst("[(][^)]*[)]","(X11; Linux x86_64)").replace(" Mobile",""):mobile);
+            desktop.setText(full?"Mobile":"Desktop");page.reload();
+        });actions.addView(desktop);
+        HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.addView(actions);column.addView(scroll);
         setContentView(column);
         WebSettings cfg=page.getSettings();
         cfg.setJavaScriptEnabled(true);cfg.setDomStorageEnabled(true);
@@ -62,7 +91,42 @@ public final class StandardWeb extends Activity {
         cfg.setGeolocationEnabled(false);cfg.setUseWideViewPort(true);
         cfg.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(page,true);
-        page.setWebChromeClient(new WebChromeClient());
+        cfg.setBuiltInZoomControls(true);cfg.setDisplayZoomControls(false);cfg.setLoadWithOverviewMode(true);
+        cfg.setMediaPlaybackRequiresUserGesture(true);
+        page.setWebChromeClient(new WebChromeClient(){
+            public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
+                if(files!=null)files.onReceiveValue(null);
+                files=cb;
+                android.content.Intent pick=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
+                try{startActivityForResult(pick,51);}
+                catch(android.content.ActivityNotFoundException e){files=null;cb.onReceiveValue(null);}
+                return true;
+            }
+            public void onShowCustomView(android.view.View v,CustomViewCallback callback){
+                if(video!=null){callback.onCustomViewHidden();return;}
+                video=v;done=callback;column.setVisibility(android.view.View.GONE);
+                addContentView(v,new android.view.ViewGroup.LayoutParams(-1,-1));
+            }
+            public void onHideCustomView(){endVideo();}
+        });
+        page.setDownloadListener((link,agent,disposition,mime,length)->{
+            Uri uri=Uri.parse(link);
+            if(!allowed(uri)){Toast.makeText(this,"Only direct HTTPS downloads are supported",Toast.LENGTH_SHORT).show();return;}
+            String name=URLUtil.guessFileName(link,disposition,mime).replaceAll("[^A-Za-z0-9_.-]","_");
+            new android.app.AlertDialog.Builder(this).setTitle("Download "+name+"?")
+                .setMessage("Android Download Manager will download from "+uri.getHost()+" independently of Aether. Private downloads may require another sign-in.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,i)->{
+                    try{
+                        android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(uri)
+                            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,name);
+                        getSystemService(android.app.DownloadManager.class).enqueue(req);
+                    }catch(RuntimeException e){Toast.makeText(this,"Download unavailable",Toast.LENGTH_SHORT).show();}
+                }).show();
+        });
+
         page.setWebViewClient(new WebViewClient(){
             public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !allowed(r.getUrl());}
             public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
@@ -80,8 +144,9 @@ public final class StandardWeb extends Activity {
         if(!allowed(Uri.parse(value))){address.setError("Use an HTTPS site");return;}
         page.requestFocus();page.loadUrl(value);
     }
-    public void onBackPressed(){if(page.canGoBack())page.goBack();else finish();}
+    public void onBackPressed(){if(video!=null)endVideo();else if(page.canGoBack())page.goBack();else finish();}
     protected void onDestroy(){
+        if(files!=null)files.onReceiveValue(null);endVideo();
         page.stopLoading();((android.view.ViewGroup)page.getParent()).removeView(page);page.destroy();super.onDestroy();
         // End background workers when leaving direct browsing.
         if(isFinishing())android.os.Process.killProcess(android.os.Process.myPid());

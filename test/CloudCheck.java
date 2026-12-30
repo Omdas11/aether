@@ -57,6 +57,25 @@ public class CloudCheck {
         expect(tunnel.hardware(mock).contains("VRAM 60%"));
         expect(mock.last.url().encodedPath().equals("/v1/hardware"));
         expect(mock.last.header("Authorization").equals("Bearer api"));
+        for(String name:new String[]{"Study","Qwen","Data","Speech"}){
+            String source=java.nio.file.Files.readString(java.nio.file.Path.of("assets/notebooks/"+name+".ipynb"));
+            boolean dataset=name.equals("Data")||name.equals("Speech");
+            String value=dataset?"owner/files":"a \"quote\"\nprint('unexpected')";
+            mock.response="{\"ref\":\"test/notebook\",\"versionNumber\":1}";
+            expect(kaggle.deploy(mock,name,source,value).contains("Submitted"));
+            expect(mock.last.url().encodedPath().endsWith("/SaveKernel"));
+            okio.Buffer bytes=new okio.Buffer();
+            mock.last.body().writeTo(bytes);
+            JSONObject req=new JSONObject(bytes.readUtf8());
+            expect(req.getBoolean("isPrivate")&&!req.has("kernelExecutionType"));
+            expect(req.getBoolean("enableGpu")==(name.equals("Qwen")||name.equals("Speech")));
+            expect(req.getBoolean("enableInternet")!=name.equals("Data"));
+            if(dataset)expect(req.getJSONArray("datasetDataSources").getString(0).equals(value));
+            else{
+                String code=new JSONObject(req.getString("text")).getJSONArray("cells").getJSONObject(2).getString("source");
+                expect(code.contains(JSONObject.quote(value)));
+            }
+        }
         // Free presets: fixed HTTPS bases, key required, no URL field needed.
         Cloud router=new Cloud(6,"","key","","");
         expect(router.address.equals("https://openrouter.ai/api/v1"));

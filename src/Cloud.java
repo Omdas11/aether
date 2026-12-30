@@ -68,7 +68,7 @@ final class Cloud {
     Request request(String path,JSONObject json){
         Request.Builder b=new Request.Builder().url(kind==2?
             "https://api.kaggle.com/v1/kernels.KernelsApiService/"+(path.equals("start")?"CreateKernelSession":path.equals("stop")?"CancelKernelSession":
-                path.equals("quota")?"GetAcceleratorQuotaStatistics":"GetKernelSessionStatus"):address+path);
+                path.equals("deploy")?"SaveKernel":path.equals("quota")?"GetAcceleratorQuotaStatistics":"GetKernelSessionStatus"):address+path);
         if(!key.isEmpty()){
             if(kind==3)b.header("x-goog-api-key",key);
             else if(kind==1)b.header("X-Github-Token",key);
@@ -120,6 +120,38 @@ final class Cloud {
             out.append(field).append(" ").append(n).append("%");
         }
         return out.toString();
+    }
+    String deploy(Transport web,String template,String source,String input)throws Exception{
+        if(kind!=2||!template.matches("Qwen|Study|Data|Speech"))throw new IOException("Choose a Kaggle template.");
+        boolean dataset=template.equals("Speech")||template.equals("Data");
+        if(dataset&&!input.matches("[A-Za-z0-9_-]+/[A-Za-z0-9_-]+"))throw new IOException("Enter dataset owner/slug.");
+        if(!dataset&&(input.trim().isEmpty()||input.length()>12000))throw new IOException("Enter 1–12000 characters.");
+        JSONObject notebook=new JSONObject(source);
+        JSONArray cells=notebook.getJSONArray("cells");
+        for(int i=0;i<cells.length();i++){
+            JSONObject cell=cells.getJSONObject(i);
+            JSONArray lines=cell.optJSONArray("source");
+            if(lines==null)continue;
+            StringBuilder code=new StringBuilder();
+            for(int j=0;j<lines.length();j++){
+                String line=lines.getString(j);
+                if((template.equals("Study")&&line.startsWith("notes = "))||
+                   (template.equals("Qwen")&&line.startsWith("prompt = "))){
+                    line=line.substring(0,line.indexOf('='))+"= "+JSONObject.quote(input)+"\n";
+                }
+                code.append(line);
+            }
+            cell.put("source",code.toString());
+        }
+        boolean gpu=template.equals("Qwen")||template.equals("Speech");
+        JSONObject body=new JSONObject().put("slug",address).put("newTitle",address.split("/")[1].replace('-',' '))
+            .put("kernelType","notebook").put("language","python").put("text",notebook.toString())
+            .put("isPrivate",true).put("enableInternet",!template.equals("Data")).put("enableGpu",gpu);
+        if(dataset)body.put("datasetDataSources",new JSONArray().put(input));
+        JSONObject result=new JSONObject(web.api(request("deploy",body)));
+        if(!result.optString("error","").isEmpty()||!address.equalsIgnoreCase(result.optString("ref")))
+            throw new IOException("Check Kaggle for submission status and dataset access.");
+        return "Submitted • "+address;
     }
     String start(Transport web)throws Exception{
         if(kind!=2)throw new IOException("Choose a notebook.");
