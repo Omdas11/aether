@@ -67,7 +67,8 @@ final class Cloud {
     }
     Request request(String path,JSONObject json){
         Request.Builder b=new Request.Builder().url(kind==2?
-            "https://api.kaggle.com/v1/kernels.KernelsApiService/"+(path.equals("start")?"CreateKernelSession":"GetKernelSessionStatus"):address+path);
+            "https://api.kaggle.com/v1/kernels.KernelsApiService/"+(path.equals("start")?"CreateKernelSession":path.equals("stop")?"CancelKernelSession":
+                path.equals("quota")?"GetAcceleratorQuotaStatistics":"GetKernelSessionStatus"):address+path);
         if(!key.isEmpty()){
             if(kind==3)b.header("x-goog-api-key",key);
             else if(kind==1)b.header("X-Github-Token",key);
@@ -78,12 +79,59 @@ final class Cloud {
         if(json!=null)b.post(RequestBody.create(MediaType.parse("application/json"),json.toString()));
         return b.build();
     }
+    volatile String sessionId="";
+    static boolean validSession(String value){
+        return value.matches("[1-9][0-9]{0,17}");
+    }
+    String cancelSession(Transport web,String value)throws Exception{
+        if(kind!=2||!validSession(value))throw new IOException("Enter a numeric Kaggle session ID.");
+        JSONObject body=new JSONObject().put("kernelSessionId",Long.parseLong(value));
+        JSONObject result=new JSONObject(web.api(request("stop",body)));
+        if(result.has("error")||!result.optString("errorMessage").isEmpty())
+            throw new IOException("Cancellation failed. Check Kaggle.");
+        if(value.equals(sessionId))sessionId="";
+        return "Cancellation requested. Verify shutdown in Kaggle.";
+    }
+    static String hours(JSONObject data,String field){
+        String raw=data.optString(field);
+        if(!raw.matches("[0-9]{1,12}([.][0-9]{1,9})?s"))return "—";
+        return String.format(java.util.Locale.US,"%.2f h",Double.parseDouble(raw.substring(0,raw.length()-1))/3600);
+    }
+    String acceleratorUsage(Transport web)throws Exception{
+        if(kind!=2)throw new IOException("Choose a notebook.");
+        JSONObject data=new JSONObject(web.api(request("quota",new JSONObject())));
+        StringBuilder out=new StringBuilder("Weekly account usage");
+        for(String type:new String[]{"gpu","tpu"}){
+            JSONObject q=data.optJSONObject(type+"Quota");
+            if(q!=null)out.append("\n").append(type.toUpperCase(java.util.Locale.US)).append("  ")
+                .append(hours(q,"timeUsed")).append(" used • ").append(hours(q,"timeReserved"))
+                .append(" reserved • ").append(hours(q,"totalTimeAllowed")).append(" total");
+        }
+        return out.indexOf("\n")<0?"Quota unavailable":out.toString();
+    }
+    String hardware(Transport web)throws Exception{
+        if((kind!=0&&kind!=5)||!model.equals("aether-qwen3-8b"))throw new IOException("Connect the Aether notebook model.");
+        JSONObject data=new JSONObject(web.api(request("/hardware",null)));
+        StringBuilder out=new StringBuilder();
+        for(String field:new String[]{"GPU","VRAM","CPU","RAM"}){
+            int n=data.getInt(field);
+            if(n<0||n>100)throw new IOException("Invalid hardware reading.");
+            if(out.length()>0)out.append("  •  ");
+            out.append(field).append(" ").append(n).append("%");
+        }
+        return out.toString();
+    }
     String start(Transport web)throws Exception{
         if(kind!=2)throw new IOException("Choose a notebook.");
         JSONObject req=new JSONObject().put("slug",address).put("machineShape","NvidiaTeslaT4")
-            .put("kernelType","notebook").put("language","python");
+            .put("enableInternet",true).put("kernelType","notebook").put("language","python");
         JSONObject result=new JSONObject(web.api(request("start",req)));
         if(result.has("error"))throw new IOException("Kaggle rejected the session.");
+        sessionId="";
+        for(String part:new String[]{"metadata","response"}){
+            JSONObject info=result.optJSONObject(part);
+            if(info!=null&&validSession(info.optString("kernelSessionId")))sessionId=info.optString("kernelSessionId");
+        }
         return "Session requested. Check Kaggle for availability and quota.";
     }
     boolean estimated,rememberAfterReply;

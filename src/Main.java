@@ -936,7 +936,7 @@ public class Main extends Activity {
     final String[] guides={
         "1. Start an OpenAI-compatible API on your own computer. Check that /v1/models returns a model list.\n\n2. In Cloudflare Zero Trust, set up a tunnel, install its connector on that computer and publish a hostname pointing at your local server. Protect the hostname with an Access service policy.\n\n3. Enter the HTTPS hostname, model key if needed and Access service ID and secret. Do not paste your tunnel token.",
         "1. Start a Codespace and run your inference server there. In Ports, forward the server port as Private.\n\n2. Copy the forwarded HTTPS URL ending in .app.github.dev. Use the temporary GITHUB_TOKEN belonging to that Codespace and, if needed, your server key.\n\n3. Fetch models. Keep the Codespace running while chatting. Restarted spaces may need fresh credentials.",
-        "1. Open a saved notebook on kaggle.com/code. Copy owner/notebook-slug from its address.\n\n2. Generate an API token in Kaggle account settings. Enter both values and check status.\n\n3. Return here for session controls. Run cells and stop compute in Kaggle. A T4 request can consume quota. Notebook job status does not verify an interactive GPU session.",
+        "1. Open a saved notebook on kaggle.com/code. Copy owner/notebook-slug from its address.\n\n2. Generate an API token in Kaggle account settings. Enter both values and check status.\n\n3. Return here for session controls. Run cells in Kaggle. Stop requires the numeric kernel session ID. A T4 request can consume quota. Notebook job status does not verify an interactive GPU session.",
         "Create an API key in Google AI Studio. Select HTTPS or Tor, enter your key here and fetch models. Pick a model supporting generateContent. For Google Search, select Gemini grounding in Search settings and use the Search tool. Google may charge for requests. Check account limits in AI Studio.",
         "Create a key at console.groq.com/keys. Paste it and fetch models. Select a chat model. Other listed models may only support audio or another task. Remaining requests and tokens appear when Groq supplies rate-limit headers.",
         "Use an OpenAI-compatible HTTPS base URL including the API prefix, for example https://api.example.org/v1. Enter a bearer key if required. Aether calls /models and /chat/completions. Only use endpoints you trust. A free tier depends on the provider.",
@@ -1574,15 +1574,52 @@ public class Main extends Activity {
         s.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         s.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if(kind==2&&notebook!=null&&!replace){
-            Cloud connected=notebook;s.block(notebookStatus);
+            Cloud connected=notebook;s.block("Saved job • "+notebookStatus+"\nInteractive sessions are separate.");
+            TextView readings=s.block("Refresh for weekly GPU and TPU hours. For live readings connect aether-qwen3-8b via Cloudflare Tunnel or Custom API.");
+            Button refresh=button("Refresh hardware usage",()->{
+                if(busy||!ready())return;
+                Cloud modelServer=remote;
+                Web request=new Web(mode,routes.port());web=request;
+                readings.setText("Checking usage…");
+                task("Checking hardware…",()->{
+                    String quota;
+                    try{quota=connected.acceleratorUsage(request);}catch(Exception e){quota="Account quota unavailable";}
+                    String metrics="Connect aether-qwen3-8b for device readings.";
+                    if(!stop&&modelServer!=null&&modelServer.model.equals("aether-qwen3-8b")){
+                        try{metrics=modelServer.hardware(request);}catch(Exception e){metrics="Device readings unavailable";}
+                    }
+                    String snapshot=stamp()+"\n"+quota+"\n"+metrics;
+                    runOnUiThread(()->{if(!stop&&s.isShowing())readings.setText(snapshot);});
+                    return "Hardware check finished";
+                });
+            });
+            s.add(refresh);
             s.link(R.drawable.ic_language,"Open in Kaggle","Run cells or stop a session in your browser",aqua,false,()->openBrowser("https://www.kaggle.com/code/"+connected.address));
             s.item("Refresh notebook status",()->connect(connected));
-            s.item("Request a T4 session",()->builder().setTitle("Start a Kaggle session?")
-                .setMessage(connected.address+" may consume your GPU quota. Run and stop the notebook on Kaggle. Disconnecting here will not stop billing or quota use.")
+            s.item("Start T4 session",()->builder().setTitle("Start a Kaggle session?")
+                .setMessage(connected.address+" may consume your GPU quota. Internet access will be enabled. Run the cells in Kaggle. Disconnecting here will not stop billing or quota use.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Request T4",(d,i)->{
-                    if(!ready())return;
-                    web=new Web(mode,routes.port());task("Requesting a session…",()->connected.start(web));
+                    if(busy||!ready())return;
+                    Web request=new Web(mode,routes.port());web=request;
+                    task("Requesting a session…",()->connected.start(request));
                 }).show());
+            EditText session=s.field("Numeric kernel session ID",false);
+            session.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            session.setText(connected.sessionId);
+            s.block("If blank, supply the session ID from Kaggle. A notebook slug or job version won’t work. If unavailable, stop in Kaggle.");
+            Button cancel=button("Stop session",()->{
+                String id=session.getText().toString().trim();
+                if(!Cloud.validSession(id)){session.setError("Enter a numeric session ID");return;}
+                builder().setTitle("Stop Kaggle session "+id+"?")
+                    .setMessage("Kaggle cancels by ID alone. Verify the session before stopping. Unsaved work may be lost.")
+                    .setNegativeButton("Keep running",null).setPositiveButton("Stop session",(d,i)->{
+                        if(busy||!ready())return;
+                        s.dismiss();
+                        Web request=new Web(mode,routes.port());web=request;
+                        task("Requesting cancellation…",()->connected.cancelSession(request,id));
+                    }).show();
+            });
+            s.add(cancel);
             s.item("Disconnect notebook",()->{notebook=null;notice("Notebook disconnected");});
             if(saved){
                 s.item("Replace credentials",()->configure(kind,true));

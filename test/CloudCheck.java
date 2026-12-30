@@ -41,6 +41,22 @@ public class CloudCheck {
         mock.response="{\"name\":\"op\"}";
         kaggle.start(mock);
         expect(mock.last.url().encodedPath().endsWith("CreateKernelSession"));
+        mock.response="{\"metadata\":{\"kernelSessionId\":123}}";
+        kaggle.start(mock);
+        expect(kaggle.sessionId.equals("123"));
+        try{kaggle.cancelSession(mock,"op");throw new AssertionError();}catch(IOException expected){}
+        mock.response="{}";
+        kaggle.cancelSession(mock,"123");
+        expect(mock.last.url().encodedPath().endsWith("CancelKernelSession"));
+        expect(kaggle.sessionId.isEmpty());
+        mock.response="{\"gpuQuota\":{\"timeUsed\":\"5400.0s\"}}";
+        expect(kaggle.acceleratorUsage(mock).contains("1.50 h used"));
+        expect(mock.last.url().encodedPath().endsWith("GetAcceleratorQuotaStatistics"));
+        tunnel.model="aether-qwen3-8b";
+        mock.response="{\"GPU\":45,\"VRAM\":60,\"CPU\":20,\"RAM\":40}";
+        expect(tunnel.hardware(mock).contains("VRAM 60%"));
+        expect(mock.last.url().encodedPath().equals("/v1/hardware"));
+        expect(mock.last.header("Authorization").equals("Bearer api"));
         // Free presets: fixed HTTPS bases, key required, no URL field needed.
         Cloud router=new Cloud(6,"","key","","");
         expect(router.address.equals("https://openrouter.ai/api/v1"));
