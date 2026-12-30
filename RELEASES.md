@@ -1,3 +1,16 @@
+## Aether 0.16.0 for Android 12 and newer, ARM64
+
+Install Aether-0.16.0.apk over Preview 0.15.0. Back up important chats first. Aether Lab and Alpha remain separate installations.
+
+- Open AI workspace for ChatGPT, OpenAI API access, Kaggle controls and downloadable notebooks. OpenAI API billing is separate from ChatGPT.
+- Request a Kaggle T4 and check weekly accelerator hours. Run cells on Kaggle. Stopping requires a numeric session ID. Check Kaggle to confirm that compute has ended. Hardware snapshots require a connected notebook server.
+- Choose Normal for JavaScript and persistent cookies or Isolated for filtered, script-free browsing. Both use direct HTTPS. Tor remains separate.
+- Run individual commands in an isolated Android shell or draft a question in chat. Device restrictions may prevent shell execution.
+
+[Notebook setup](https://github.com/Omdas11/aether/blob/v0.16.0/kaggle/README.md)
+
+Verification covered APK signing, alignment, desktop tests, loopback proxy behavior and simulated notebook responses. Android device tests and live Kaggle verification remain pending.
+
 ## Aether 0.15.0 Preview · Android 12+ · ARM64
 
 [Download the signed APK](https://raw.githubusercontent.com/Omdas11/aether/v0.15.0-preview/dist/Aether-0.15.0-preview.apk) · [SHA-256 checksum](https://raw.githubusercontent.com/Omdas11/aether/v0.15.0-preview/dist/Aether-0.15.0-preview.apk.sha256)

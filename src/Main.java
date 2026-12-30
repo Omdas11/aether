@@ -1245,7 +1245,7 @@ public class Main extends Activity {
     void drawer(){
         if(!busy)saveChat();
         Popup p=new Popup("Aether",true);
-        p.note("Preview 0.16.0");
+        p.note("Aether 0.16.0");
         p.add(R.drawable.ic_hub,"AI workspace","ChatGPT • Kaggle • Terminal",false,this::workspace);
         p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
         p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
@@ -1346,7 +1346,7 @@ public class Main extends Activity {
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
         s.caption("RUNTIME");
-        s.block("Aether 0.16.0 Preview  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.16.0  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1435,7 +1435,7 @@ public class Main extends Activity {
             prefs.edit().putBoolean("secureScreen",on).apply();protect(getWindow());protect(s.getWindow());
         });s.add(privacy);
         s.block("Regular chats are saved on this device. The private Tor reader blocks screenshots and clears its session when closed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.16.0 PREVIEW");s.show();
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.16.0");s.show();
     }
     void browserModes(){
         Sheet s=new Sheet("Browser privacy");

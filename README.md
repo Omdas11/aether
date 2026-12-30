@@ -1,4 +1,4 @@
-# Aether • Android 0.16.0 local preview
+# Aether • Android 0.16.0
 
 [Download Preview 0.15.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.15.0-preview/dist/Aether-0.15.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
@@ -91,7 +91,7 @@ Navigation is informed by the [Android Reply Material sample](https://github.com
 
 Open the drawer → AI workspace. Open ChatGPT launches the website in your external browser. Connect OpenAI API uses a temporary API key with separate billing. Select a model compatible with Chat Completions. The model list can include unsupported endpoints.
 
-Use Notebook library to export small templates for Qwen chat, study summaries, CSV analysis or audio transcription. See [Kaggle setup](kaggle/README.md) before starting a GPU session. Models download separately. The local preview has a distinct package and signing certificate. Keep your previous installation for access to its data.
+Use Notebook library to export small templates for Qwen chat, study summaries, CSV analysis or audio transcription. See [Kaggle setup](kaggle/README.md) before starting a GPU session. Models download separately. Aether 0.16.0 updates the Preview installation. Aether Lab remains separate.
 
 Terminal runs one confirmed shell command at a time in an Android isolated service. Devices may restrict shell execution. Standard input closes immediately. Stop targets the shell process and may leave child processes. Avoid untrusted commands. Ask AI copies the input to the chat composer for review. It never runs a reply. For persistent sessions and packages, use Open Termux.
 
