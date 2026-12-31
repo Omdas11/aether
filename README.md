@@ -1,4 +1,4 @@
-# Aether • Android 0.16.1
+# Aether • Android 0.17.0
 
 [Download Preview 0.15.0 (ARM64)](https://raw.githubusercontent.com/Omdas11/aether/v0.15.0-preview/dist/Aether-0.15.0-preview.apk) · [Alpha 0.6 (separate installation)](https://github.com/Omdas11/aether/releases/download/v0.6.0-alpha/Aether-0.6.0-alpha.apk) · [Release history](https://github.com/Omdas11/aether/releases)
 
@@ -22,7 +22,7 @@ Open **Developer → Live logs** from the drawer or Settings. Filter by App, Mod
 
 Events include app state, transfer outcomes, local inference times and token counts, cloud provider names and HTTP status codes. Imported filenames, remote model IDs, prompts, replies, URLs, credentials and raw errors are excluded. Aether does not upload logs or include them in chat backups.
 
-Developer settings let you select the number of local inference threads up to the available core count, show timing in chat, keep the screen awake during local generation and record detailed progress. Thread changes apply to the next reply.
+Developer settings let you select the number of local inference threads up to the available core count, show timing in chat, keep the screen awake during local generation and record detailed progress. Thread changes apply to the next reply. **Developer → Allow screenshots** turns screenshot and recents-preview blocking off or back on; it is the same setting as Settings → Privacy, and credential forms, the passphrase sheet, the terminal and the Tor reader stay blocked either way.
 
 Tap or hold a finished message to reveal the Copy icon and, for replies, Share. The selection icon opens a separate view for copying part of a message. Tap a code block for a code-only copy action. Share opens the Android chooser for the selected response, preserving the original Markdown.
 
@@ -36,7 +36,7 @@ Tap the info icon beside any Generation setting for a short explanation.
 
 ## Workspace
 
-Tap the menu in the upper left for New chat, your saved chats (tap to open, ••• to rename, pin, export or delete), Models, Connections, Usage & Quota, Tools, Profile and Settings. Tap the avatar for Profile, where you can add a profile photo from this device; it is stored only in Aether's private storage and never uploaded. Tap a chat title or its pencil in the drawer to rename it. The header palette switches between light and dark. In Settings choose Light, Dark or System appearance plus a theme variant, including the new Mint Light. Assistant replies render Markdown (headings, lists, tables, code blocks with copy) and LaTeX math as formatted Unicode, fully offline; the raw text stays copyable and exportable. Screenshots are enabled, so chats may be visible in screen captures and Android task previews. Display name, photo, theme and counters stay local. Live readings refresh about every 1.5 seconds in the foreground.
+Tap the menu in the upper left for New chat, your saved chats (tap to open, ••• to rename, pin, export or delete), Models, Connections, Usage & Quota, Tools, Profile and Settings. Tap the avatar for Profile, where you can add a profile photo from this device; it is stored only in Aether's private storage and never uploaded. Tap a chat title or its pencil in the drawer to rename it. The header palette switches between light and dark. In Settings choose Light, Dark or System appearance plus a theme variant, including the new Mint Light. Assistant replies render Markdown (headings, lists, tables, code blocks with copy) and LaTeX math as formatted Unicode, fully offline; the raw text stays copyable and exportable. Screenshot blocking defaults to on; turn it off in Developer → Allow screenshots or Settings → Privacy if you want captures and task previews. Display name, photo, theme and counters stay local. Live readings refresh about every 1.5 seconds in the foreground.
 
 ## Get started
 
@@ -67,7 +67,7 @@ The local library and cloud pickers group recognized model IDs by family. Search
 
 Open Menu → Connections → Network and choose HTTPS or Tor. Then open Connections → Cloud. Aether starts offline and never creates a tunnel or provisions a server automatically. Opening an external browser uses that browser’s network policy.
 
-**Remember on this device** is enabled by default for all 11 connection types. Enter each key once after upgrading. Earlier versions kept keys only in memory. Aether encrypts one connection per provider using Android Keystore and excludes it from backups. Anyone with access to the unlocked app can use a saved connection. Uncheck the option for a temporary session that leaves any previous saved connection intact.
+**Remember on this device** is enabled by default for all 15 connection types. Enter each key once after upgrading. Earlier versions kept keys only in memory. Aether encrypts one connection per provider using Android Keystore and excludes it from backups. Anyone with access to the unlocked app can use a saved connection. Uncheck the option for a temporary session that leaves any previous saved connection intact.
 
 Aether saves after a successful model list or notebook check. For fallback model lists, it waits for the first successful chat reply. Listing models does not guarantee free access. After reopening, enable your preferred route, select the provider and tap **Fetch models with saved key** or **Check saved notebook**. Use **Replace credentials** for expired tokens or a new endpoint. **Forget saved connection** removes local access without revoking the provider key.
 
@@ -75,7 +75,11 @@ Aether saves after a successful model list or notebook check. For fallback model
 - **Groq** accepts a Groq API key. Select a chat-capable model. Limits and free access depend on the provider and your account.
 - **OpenRouter** accepts an OpenRouter key and lists only $0 models: `:free` variants such as `nvidia/nemotron-3-ultra-550b-a55b:free` and `google/gemma-4-26b-a4b-it:free`, plus the `openrouter/free` auto-router. Free limits are 20 requests/min and 50/day (1,000/day after a one-time $10 credit purchase); no card is needed for the free plan.
 - **SambaNova** accepts a SambaCloud key. The free tier applies while no payment method is linked (20 requests/day and 200,000 tokens/day per listed model, preview models for evaluation only).
-- **Mistral** accepts a La Plateforme key on the free Experiment plan (monthly allowance, no card; check its data controls).
+- **Kilo Gateway** needs no account or key. Aether lists only its free models, `kilo-auto/free` first, at an anonymous limit of 200 requests/hour per IP. An optional account key adds usage tracking. Free routes may log prompts or train on them.
+- **Requesty** accepts a free-account key (no card). Aether lists only the known free models, sharing 200 requests/day and 20/minute for new organizations.
+- **Cloudflare Workers AI** accepts an API token with the Workers AI permission plus your account ID. Every account gets 10,000 free Neurons/day, resetting at 00:00 UTC; Workers Paid bills beyond that. Aether shows a known-model list and saves after the first successful reply.
+- **OVH AI Endpoints** needs no account or key for its anonymous lane (2 requests/minute per IP and model, EU-hosted). Leave the key blank to stay free; a token switches to paid per-token billing.
+- **Mistral** accepts a La Plateforme key, but API use is paid: the free Experiment plan includes no API usage.
 - **NVIDIA NIM** accepts an `nvapi-` key for preview endpoints (about 40 requests/min, no card; phone verification may apply).
 - **Z.ai GLM** accepts a Z.ai key; the GLM Flash models are $0. Other GLM models are paid, so check the model name before sending.
 - **Custom API** accepts an OpenAI-compatible HTTPS base URL including any required path such as /v1 and an optional bearer token.
@@ -113,7 +117,7 @@ TLS protects requests and responses in transit to HTTPS servers with certificate
 
 ## Device privacy and performance
 
-Settings → Block screenshots and recents preview defaults to on. Credential forms and Tor sessions stay protected independently. Copies carry Android’s sensitive clipboard flag. Diagnostics are opt-in. Only leftover cache partials are removed on startup.
+Settings → Block screenshots and recents preview defaults to on; Developer → Allow screenshots is the same switch from the other side. Credential forms and Tor sessions stay protected independently. Copies carry Android’s sensitive clipboard flag. Diagnostics are opt-in. Only leftover cache partials are removed on startup.
 
 GGUF weights are reused while each turn gets a fresh context. Aether frees weights on model replacement, backgrounding and memory pressure. ARM64 devices advertising both dot product and half-precision SIMD on all reported clusters load the optimized library. Other devices use the baseline. Slower updates on low-memory phones reduce redraw and sampling work. RAM suggestions are estimates. No speed gain has been measured on a Moto G40 Fusion.
 

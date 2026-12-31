@@ -8,12 +8,16 @@ import java.io.IOException;
 final class Cloud {
     interface Transport {String api(Request request)throws IOException;}
     static final String[] names={"Cloudflare Tunnel","GitHub Codespaces","Kaggle Notebook","Gemini","Groq","Custom API",
-        "OpenRouter","SambaNova","Mistral","NVIDIA NIM","Z.ai GLM"};
-    // Free, no-card presets (checked Dec 2026). Kinds 6-10 are appended so
-    // existing kind indices, guides and saved state never shift.
+        "OpenRouter","SambaNova","Mistral","NVIDIA NIM","Z.ai GLM",
+        "Kilo Gateway","Requesty","Cloudflare Workers AI","OVH AI Endpoints"};
+    // Presets (checked 31 Dec 2026). Kinds 6-14 are appended so existing
+    // kind indices, guides and saved state never shift. Kind 13 builds its
+    // base from the account ID, so its presetBase entry stays null.
     static final String[] presetBase={null,null,null,null,null,null,
         "https://openrouter.ai/api/v1","https://api.sambanova.ai/v1","https://api.mistral.ai/v1",
-        "https://integrate.api.nvidia.com/v1","https://api.z.ai/api/paas/v4"};
+        "https://integrate.api.nvidia.com/v1","https://api.z.ai/api/paas/v4",
+        "https://ai-gateway.kilo.ai/api/v1","https://router.requesty.ai/v1",null,
+        "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"};
     static final String[] quotaText={
         "Your server sets the limit","Your Codespace sets the limit","Kaggle GPU quota applies",
         "Project and model limits vary. Check AI Studio for your tier.",
@@ -21,13 +25,18 @@ final class Cloud {
         "Your endpoint sets the limit",
         "Free routes have separate daily and per-minute caps.",
         "Your account plan controls free access and billing.",
-        "Check your workspace plan and model limits.",
+        "API use is paid. The free Experiment plan includes no API usage.",
         "Preview access and limits vary by account.",
-        "Flash model availability and rate limits can vary."};
+        "Flash model availability and rate limits can vary.",
+        "Free models only in Aether. Anonymous limit is 200 requests/hour per IP.",
+        "Free models: 200 requests/day and 20/minute for new organizations, shared across models.",
+        "10,000 free Neurons/day per account, resetting at 00:00 UTC. Paid plans bill beyond that.",
+        "Anonymous free lane: 2 requests/minute per IP and model. A token switches to paid per-token billing."};
     static final String[] keyPage={null,null,null,"https://aistudio.google.com/apikey",
         "https://console.groq.com/keys",null,"https://openrouter.ai/settings/keys",
         "https://cloud.sambanova.ai","https://console.mistral.ai/api-keys",
-        "https://build.nvidia.com","https://z.ai/manage-apikey/apikey-list"};
+        "https://build.nvidia.com","https://z.ai/manage-apikey/apikey-list",null,
+        "https://app.requesty.ai/api-keys","https://dash.cloudflare.com",null};
     // Used only when a preset's /models call fails for a non-auth reason,
     // so a missing model-list endpoint cannot block a known free model.
     static final String[][] fallback={null,null,null,null,null,null,
@@ -35,8 +44,16 @@ final class Cloud {
         {"gpt-oss-120b","gemma-4-31B-it"},
         {"mistral-small-latest","codestral-latest"},
         {"nvidia/llama-3.3-nemotron-super-49b-v1","meta/llama-3.3-70b-instruct"},
-        {"glm-4.7-flash","glm-4.5-flash"}};
+        {"glm-4.7-flash","glm-4.5-flash"},
+        {"kilo-auto/free","upstage/solar-mini-4-5-free","nvidia/nemotron-3.5-lightning:free"},
+        {"google/gemma-4-31b-it","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+         "nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3-ultra-550b-a55b"},
+        {"@cf/openai/gpt-oss-120b","@cf/openai/gpt-oss-20b","@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+         "@cf/qwen/qwen3.8-27b","@cf/google/gemma-4-26b-a4b-it"},
+        {"gpt-oss-120b","gpt-oss-20b","Meta-Llama-3_3-70B-Instruct","Qwen3.8-27B"}};
     static boolean preset(int kind){return kind>=6&&kind<names.length;}
+    // Kilo and OVH serve a free anonymous lane; a key is optional there.
+    static boolean keyless(int kind){return kind==11||kind==14;}
     final int kind;
     final String address,key,id,secret;
     final java.util.ArrayList<String> models=new java.util.ArrayList<>();
@@ -46,8 +63,12 @@ final class Cloud {
     Cloud(int kind,String location,String key,String id,String secret)throws IOException{
         this.kind=kind;this.key=key;this.id=id;this.secret=secret;
         if(kind==3||kind==4||preset(kind)){
-            if(key.isEmpty())throw new IOException("Enter an API key.");
-            address=kind==3?"https://generativelanguage.googleapis.com/v1beta"
+            if(key.isEmpty()&&!keyless(kind))throw new IOException("Enter an API key.");
+            if(kind==13){
+                if(!id.matches("[A-Za-z0-9_-]{8,64}"))
+                    throw new IOException("Enter your Cloudflare account ID.");
+                address="https://api.cloudflare.com/client/v4/accounts/"+id+"/ai/v1";
+            }else address=kind==3?"https://generativelanguage.googleapis.com/v1beta"
                 :kind==4?"https://api.groq.com/openai/v1":presetBase[kind];
             return;
         }
@@ -169,7 +190,8 @@ final class Cloud {
     boolean estimated,rememberAfterReply;
     final java.util.Map<String,String> outcomes=new java.util.HashMap<>();
     String label(String id){
-        return Quota.price(kind,id)+(estimated?" · Fallback list":"")+outcomes.getOrDefault(id,"");
+        String price=kind==14&&!key.isEmpty()?"Paid token billing":Quota.price(kind,id);
+        return price+(estimated?" · Fallback list":"")+outcomes.getOrDefault(id,"");
     }
     String check(Transport web)throws Exception{
         if(kind==2){
@@ -182,9 +204,16 @@ final class Cloud {
             return address+" • "+state;
         }
         estimated=false;models.clear();
-        try{fetch(web);}catch(IOException e){
-            // Never mask a bad key with fallback models.
-            if(fallback[kind]==null||!String.valueOf(e.getMessage()).startsWith("HTTP 404"))throw e;
+        try{fetch(web);}catch(Exception e){
+            // Never mask a bad key, a rate limit or a payment wall with
+            // fallback models. Workers AI has no /models route, so its
+            // known-model list also covers an unreadable catalog reply.
+            String msg=String.valueOf(e.getMessage());
+            boolean missing=msg.startsWith("HTTP 404")||msg.startsWith("HTTP 405");
+            boolean catalog=kind==13&&!msg.startsWith("Access denied")
+                &&!msg.contains("Rate or quota")&&!msg.contains("Payment")
+                &&!msg.contains("Network disabled")&&!msg.equals("Stopped");
+            if(fallback[kind]==null||!(missing||catalog))throw e;
             estimated=true;
             models.clear();
             for(String m:fallback[kind])models.add(m);
@@ -195,12 +224,30 @@ final class Cloud {
         if(model.isEmpty())model=models.get(0);
         return names[kind]+" connected • "+model;
     }
-    /** Keep the free promise: OpenRouter shows only $0 models; SambaNova and
-     *  Z.ai show their known free models first when the list contains them. */
+    /** Keep the free promise: OpenRouter and Kilo show only $0 models;
+     *  Requesty shows only its known free models; SambaNova and Z.ai show
+     *  their known free models first when the list contains them; OVH drops
+     *  its non-chat models so the anonymous lane stays a chat picker. */
     void filterFree(){
         if(kind==6){
             models.removeIf(m->!m.equals("openrouter/free")&&!m.endsWith(":free"));
             if(models.contains("openrouter/free")){models.remove("openrouter/free");models.add(0,"openrouter/free");}
+        }else if(kind==11){
+            models.removeIf(m->!m.endsWith(":free")&&!m.endsWith("-free")&&!m.endsWith("/free"));
+            if(models.contains("kilo-auto/free")){models.remove("kilo-auto/free");models.add(0,"kilo-auto/free");}
+        }else if(kind==12){
+            java.util.ArrayList<String> free=new java.util.ArrayList<>();
+            for(String want:fallback[kind])
+                for(String m:models)if(m.equalsIgnoreCase(want)&&!free.contains(m))free.add(m);
+            models.clear();models.addAll(free);
+        }else if(kind==14){
+            models.removeIf(m->{String low=m.toLowerCase(java.util.Locale.ROOT);
+                return low.contains("whisper")||low.contains("bge")||low.contains("embedding")
+                    ||low.contains("stable-diffusion")||low.contains("guard")||low.contains("tts");});
+            java.util.ArrayList<String> first=new java.util.ArrayList<>();
+            for(String want:fallback[kind])
+                for(String m:models)if(m.equalsIgnoreCase(want)&&!first.contains(m))first.add(m);
+            models.removeAll(first);models.addAll(0,first);
         }else if(kind==7||kind==10){
             java.util.ArrayList<String> free=new java.util.ArrayList<>();
             for(String want:fallback[kind])

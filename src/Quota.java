@@ -9,7 +9,8 @@ final class Quota {
         null,"https://github.com/settings/billing","https://www.kaggle.com/code",
         "https://aistudio.google.com/rate-limit","https://console.groq.com/settings/limits",null,
         "https://openrouter.ai/activity","https://cloud.sambanova.ai","https://console.mistral.ai/usage",
-        "https://build.nvidia.com","https://z.ai/manage-apikey/apikey-list"
+        "https://build.nvidia.com","https://z.ai/manage-apikey/apikey-list",null,
+        "https://app.requesty.ai","https://dash.cloudflare.com",null
     };
     // Exact IDs only. A listing, a successful request and a zero price are distinct signals.
     static boolean free(int kind,String id){
@@ -17,7 +18,9 @@ final class Quota {
             case 3:return id.matches("gemini-(helium|4-hydrogen|3[.](8-flash|6-flash|5-flash-lite|1-flash-lite))");
             case 4:return id.matches("openai/gpt-oss-(120b|20b)|qwen/qwen3[.]8-27b");
             case 6:return id.equals("openrouter/free")||id.endsWith(":free");
-            case 7:case 10:return Arrays.asList(Cloud.fallback[kind]).contains(id);
+            case 11:return id.endsWith(":free")||id.endsWith("-free")||id.endsWith("/free");
+            case 7:case 10:case 12:case 13:return Arrays.asList(Cloud.fallback[kind]).contains(id);
+            case 14:return true;
             default:return false;
         }
     }
@@ -26,7 +29,7 @@ final class Quota {
     }
     static String price(int kind,String id){
         if(paid(kind,id))return "Paid only";
-        if(free(kind,id))return kind==6||kind==10?"$0 model":"Free tier listed";
+        if(free(kind,id))return kind==6||kind==10||kind==11||kind==12?"$0 model":"Free tier listed";
         return "Check plan · May cost money";
     }
     static String number(Response r,String key){

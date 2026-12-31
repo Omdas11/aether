@@ -103,6 +103,40 @@ public class CloudCheck {
         int[] cloudStats=new int[3];
         expect(router.send(mock,"Hello",cloudStats).equals("Hi"));
         expect(cloudStats[0]==5&&cloudStats[1]==9&&cloudStats[2]==4);
+        // Every per-provider table stays aligned with the provider list.
+        expect(Cloud.presetBase.length==Cloud.names.length&&Cloud.quotaText.length==Cloud.names.length
+            &&Cloud.keyPage.length==Cloud.names.length&&Cloud.fallback.length==Cloud.names.length
+            &&Quota.console.length==Cloud.names.length);
+        // Kilo: no key needed, only free-pattern models listed, router first.
+        Cloud kilo=new Cloud(11,"","","","");
+        expect(kilo.address.equals("https://ai-gateway.kilo.ai/api/v1"));
+        mock.response="{\"data\":[{\"id\":\"kilo-auto/efficient\"},{\"id\":\"upstage/solar-mini-4-5-free\"},{\"id\":\"kilo-auto/free\"},{\"id\":\"anthropic/claude-opus-5.6\"}]}";
+        kilo.check(mock);
+        expect(kilo.models.size()==2&&kilo.model.equals("kilo-auto/free"));
+        expect(mock.last.header("Authorization")==null);
+        expect(Quota.free(11,"kilo-auto/free")&&!Quota.free(11,"kilo-auto/efficient"));
+        // Requesty: key required, only known free models listed.
+        try{new Cloud(12,"","","","");throw new AssertionError();}catch(IOException expected){}
+        Cloud requesty=new Cloud(12,"","key","","");
+        mock.response="{\"data\":[{\"id\":\"openai/gpt-5\"},{\"id\":\"google/gemma-4-31b-it\"}]}";
+        requesty.check(mock);
+        expect(requesty.models.size()==1&&requesty.model.equals("google/gemma-4-31b-it"));
+        // Cloudflare Workers AI: account ID builds the base; a missing or
+        // unreadable /models catalog falls back, an auth failure does not.
+        try{new Cloud(13,"","key","","");throw new AssertionError();}catch(IOException expected){}
+        Cloud workers=new Cloud(13,"","key","0123456789abcdef0123456789abcdef","");
+        expect(workers.address.equals("https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1"));
+        workers.check(broken);
+        expect(workers.estimated&&workers.model.equals("@cf/openai/gpt-oss-120b"));
+        Cloud workers2=new Cloud(13,"","key","0123456789abcdef0123456789abcdef","");
+        try{workers2.check(denied);throw new AssertionError();}catch(IOException expected){}
+        // OVH: anonymous, non-chat models dropped, known chat models first.
+        Cloud ovh=new Cloud(14,"","","","");
+        mock.response="{\"data\":[{\"id\":\"whisper-large-v3\"},{\"id\":\"bge-m3\"},{\"id\":\"clef-flash\"},{\"id\":\"gpt-oss-120b\"},{\"id\":\"Qwen3Guard-Gen-8B\"}]}";
+        ovh.check(mock);
+        expect(ovh.models.size()==2&&ovh.model.equals("gpt-oss-120b"));
+        expect(mock.last.header("Authorization")==null);
+        expect(new Cloud(14,"","token","","").label("gpt-oss-120b").startsWith("Paid token billing"));
         System.out.println("Cloud request, token isolation, response and usage tests passed");
     }
 }

@@ -17,7 +17,7 @@ public class CredentialCheck {
         for(int k=0;k<Cloud.names.length;k++){
             check(ids.add(CredentialRecord.slot(k)));
             String address=k==2?"owner/slug":k==1?"https://test-8080.app.github.dev":"https://server.example.org/api";
-            Cloud c=new Cloud(k,address,"dummy token",k==0?"dummy id":"",k<2?"dummy secret":"");
+            Cloud c=new Cloud(k,address,"dummy token",k==0?"dummy id":k==13?"0123456789abcdef0123456789abcdef":"",k<2?"dummy secret":"");
             c.previous="private prompt";c.answer="private response";c.model="private model";
             byte[] data=CredentialRecord.seal(c,key);
             check(!Arrays.equals(data,CredentialRecord.seal(c,key)));

@@ -1,3 +1,13 @@
+## Aether 0.17.0 · Android 12+ ARM64
+
+This signed build updates 0.16.1. Back up important chats before upgrading.
+
+- New cloud providers in Connections → Cloud and the model picker: **Kilo Gateway** (no key needed, free models only, 200 requests/hour per IP), **Requesty** (free-account key, known free models, 200 requests/day), **Cloudflare Workers AI** (account ID + token, 10,000 free Neurons/day) and **OVH AI Endpoints** (anonymous, 2 requests/minute per IP and model). Kilo and OVH keys are optional; an OVH token switches to paid billing.
+- Mistral is now labelled paid: its free Experiment plan includes no API usage.
+- **Developer → Allow screenshots** turns screenshot and recents-preview blocking off or back on. Credential forms, the passphrase sheet, the terminal and the Tor reader stay blocked.
+
+Host tests cover the new provider filtering, keyless connections and encrypted round trips for all 15 connection types. Physical Android testing and live provider verification remain pending.
+
 ## Aether 0.16.1 · Android 12+ ARM64
 
 This signed build updates 0.16.0 and Preview 0.15.0. Back up important chats before upgrading.
