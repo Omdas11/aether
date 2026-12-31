@@ -922,17 +922,20 @@ public class Main extends Activity {
                     edit.apply();refreshIdentity();clear();notice("Backup restored");
                 }).show();});
     }
-    final String[] guideNames={"Cloudflare Tunnel","GitHub Codespaces","Kaggle Notebook","Gemini","Groq","Custom API","Tor","Tailscale","Models & downloads","History & memory","Web search","Offline mode","OpenRouter","SambaNova","Mistral","NVIDIA NIM","Z.ai GLM"};
+    final String[] guideNames={"Cloudflare Tunnel","GitHub Codespaces","Kaggle Notebook","Gemini","Groq","Custom API","Tor","Tailscale","Models & downloads","History & memory","Web search","Offline mode","OpenRouter","SambaNova","Mistral","NVIDIA NIM","Z.ai GLM","Kilo Gateway","Requesty","Cloudflare Workers AI","OVH AI Endpoints"};
     static int guideFor(int kind){return kind<6?kind:12+kind-6;}
     final int[] providerIcons={R.drawable.ic_cloud,R.drawable.ic_memory,R.drawable.ic_description,
         R.drawable.ic_auto_awesome,R.drawable.ic_bolt,R.drawable.ic_link,R.drawable.ic_hub,
-        R.drawable.ic_cloud,R.drawable.ic_language,R.drawable.ic_memory,R.drawable.ic_chat_bubble_outline};
+        R.drawable.ic_cloud,R.drawable.ic_language,R.drawable.ic_memory,R.drawable.ic_chat_bubble_outline,
+        R.drawable.ic_bolt,R.drawable.ic_hub,R.drawable.ic_cloud,R.drawable.ic_public};
     final String[] providerNotes={"Your existing tunnel hostname","Forwarded private port",
         "Connect a saved notebook","Google AI Studio key • free tier • Search grounding",
         "Groq API key • free tier","OpenAI-compatible base URL and key",
         "Free model routes","Plan-dependent access",
-        "Experiment plan • monthly free allowance, no card","Developer preview endpoints",
-        "GLM Flash models at $0"};
+        "Paid API • free plan has no API usage","Developer preview endpoints",
+        "GLM Flash models at $0","Free models • no key needed • 200/hour",
+        "Free models • 200/day, no card","10,000 free Neurons/day • account ID + token",
+        "Anonymous free lane • 2/minute, no key"};
     final String[] guides={
         "1. Start an OpenAI-compatible API on your own computer. Check that /v1/models returns a model list.\n\n2. In Cloudflare Zero Trust, set up a tunnel, install its connector on that computer and publish a hostname pointing at your local server. Protect the hostname with an Access service policy.\n\n3. Enter the HTTPS hostname, model key if needed and Access service ID and secret. Do not paste your tunnel token.",
         "1. Start a Codespace and run your inference server there. In Ports, forward the server port as Private.\n\n2. Copy the forwarded HTTPS URL ending in .app.github.dev. Use the temporary GITHUB_TOKEN belonging to that Codespace and, if needed, your server key.\n\n3. Fetch models. Keep the Codespace running while chatting. Restarted spaces may need fresh credentials.",
@@ -948,9 +951,13 @@ public class Main extends Activity {
         "Tap the power icon to isolate Aether. This cancels web requests, pauses downloads, disconnects Tor, and disconnects cloud sessions without erasing saved keys. Tap again to restore the last network route. It does not control Android, external browsers, file providers or other VPN apps.",
         "Create a free account at openrouter.ai and an API key in Settings, Keys. No card is needed for free models. Aether lists only $0 models: ids ending in :free plus the openrouter/free auto-router, which picks a free model per request. Check your account for current limits. Free models rotate; failed calls count toward the daily cap.",
         "Create an account at cloud.sambanova.ai and an API key. Stay on the Free tier by not linking a payment method: linking one switches the account to paid Developer billing. Check the current allowance for each model in your console. All SambaCloud models are Preview, for evaluation only, and can be removed at short notice.",
-        "Create an account at console.mistral.ai, choose the free Experiment plan and create an API key. No card is required; phone verification may apply. The plan carries a monthly free allowance. Check Mistral's data controls and opt out of training on your data if you do not want free-tier prompts used to improve models.",
+        "Mistral API use is paid: the free Experiment plan includes no API usage and API calls return a payment error. Only connect a key from a paid workspace. Check Mistral's data controls before sending sensitive text.",
         "Join the NVIDIA Developer Program at build.nvidia.com and create an nvapi- key. Phone verification may apply and no card is required for preview endpoints. Preview models and terms can change without notice, and hosted prompts may be logged by NVIDIA.",
-        "Create an account at z.ai and an API key. The GLM Flash models (glm-4.7-flash, glm-4.5-flash) are priced at $0; other GLM models are paid, so Aether lists the Flash models when the provider returns them. Rate limits are not published. Review Z.ai's terms and data policy before sending sensitive text."};
+        "Create an account at z.ai and an API key. The GLM Flash models (glm-4.7-flash, glm-4.5-flash) are priced at $0; other GLM models are paid, so Aether lists the Flash models when the provider returns them. Rate limits are not published. Review Z.ai's terms and data policy before sending sensitive text.",
+        "No account or key is needed. Tap Fetch models and Aether lists only Kilo's free models, with kilo-auto/free first; it routes each request to a free model. The anonymous limit is 200 requests/hour per IP. An optional Kilo account key keeps the same free list and adds account-side usage tracking. Free routes may send prompts to providers that log them or train on them, so do not send secrets.",
+        "Create a free account at app.requesty.ai and an API key under API Keys. No card is needed. Aether lists only the known free models; they share 200 requests/day and 20/minute for new organizations, one request at a time. The free model lineup changes, and some free endpoints may train on prompts; check the model page in Requesty before sending sensitive text.",
+        "In the Cloudflare dashboard, create an API token with the Workers AI permission and copy your account ID from the dashboard URL or wrangler whoami. Enter both here. Every account gets 10,000 free Neurons/day, resetting at 00:00 UTC; larger models spend them faster. On Workers Paid, usage past the free allocation is billed, so check your plan. Aether shows a known-model list and saves the connection after the first successful reply.",
+        "No account or key is needed for the anonymous lane: 2 requests/minute per IP and model, hosted in Europe. Aether lists chat models only and puts known models first. Leave the key blank to stay free; entering an OVH token switches to paid per-token billing. Anonymous capacity is shared, so a rate-limit reply can arrive before you spend the documented cap; wait a minute or pick another model."};
     void help(int k){
         Sheet s=new Sheet(k<0?"Help":guideNames[k]+" guide");
         if(k<0){for(int i=0;i<guideNames.length;i++){int n=i;s.item(guideNames[i],()->help(n));}}
@@ -1066,7 +1073,7 @@ public class Main extends Activity {
         s.block("Last reports this session. Limits can change between requests. A model listing does not verify your free access. Open the provider console for account details.");
         java.util.Set<Integer> order=new java.util.LinkedHashSet<>();
         if(remote!=null)order.add(remote.kind);
-        order.addAll(java.util.Arrays.asList(3,4,6,7,8,9,10,5,0,1,2));
+        order.addAll(java.util.Arrays.asList(11,3,4,6,12,13,14,7,8,9,10,5,0,1,2));
         for(int k:order){
             boolean active=remote!=null&&remote.kind==k;
             s.caption(Cloud.names[k]+(active?"   ·   CONNECTED":""));
@@ -1246,7 +1253,7 @@ public class Main extends Activity {
     void drawer(){
         if(!busy)saveChat();
         Popup p=new Popup("Aether",true);
-        p.note("Aether 0.16.1");
+        p.note("Aether 0.17.0");
         p.add(R.drawable.ic_hub,"AI workspace","Kaggle • Browser • Terminal",false,this::workspace);
         p.add(R.drawable.ic_power,mode==0?"Go online":"Isolate Aether",mode==0?"Restore "+modes[prior]:"Stop all Aether requests",false,this::isolation);
         p.add(R.drawable.ic_add,"New chat","Save this chat and start fresh",false,this::clear);
@@ -1346,8 +1353,18 @@ public class Main extends Activity {
         s.item("CPU threads  ·  "+threadCount(),this::threadPicker);
         devToggle(s,"dev.timing","Show reply timing","Add first token and total generation time to chat status.",false);
         devToggle(s,"dev.awake","Keep screen awake","While generating a local reply in the foreground.",false);
+        s.caption("SCREEN");
+        LinearLayout shotRow=line();
+        TextView shotText=label("Allow screenshots\nChats and recents preview can be captured. Credential forms, passphrase, terminal and the Tor reader stay blocked. Same setting as Settings \u2192 Privacy.",14,fg);
+        flex(shotRow,shotText);
+        Switch shot=new Switch(this);shot.setContentDescription("Allow screenshots");shot.setMinHeight(dp(48));
+        shot.setChecked(!prefs.getBoolean("secureScreen",true));
+        shot.setOnCheckedChangeListener((v,on)->{
+            prefs.edit().putBoolean("secureScreen",!on).apply();protect(getWindow());protect(s.getWindow());
+        });
+        shotRow.setOnClickListener(v->shot.toggle());shotRow.addView(shot);s.add(shotRow);
         s.caption("RUNTIME");
-        s.block("Aether 0.16.1  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
+        s.block("Aether 0.17.0  ·  Android "+Build.VERSION.RELEASE+"\nLiteRT-LM 0.20.0 + llama.cpp b6500  ·  CPU  ·  "+Runtime.getRuntime().availableProcessors()+" cores");
         s.show();
     }
     void liveLogs(){
@@ -1436,7 +1453,7 @@ public class Main extends Activity {
             prefs.edit().putBoolean("secureScreen",on).apply();protect(getWindow());protect(s.getWindow());
         });s.add(privacy);
         s.block("Regular chats are saved on this device. The private Tor reader blocks screenshots and clears its session when closed. Cloud connections send new messages to the selected server. Remembered connections are encrypted on this device. Use Connections → Cloud → provider → Forget saved connection to erase one.");
-        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.16.1");s.show();
+        s.item("Start new chat",this::clear);s.caption("AETHER    /    0.17.0");s.show();
     }
     void browserModes(){
         Sheet s=new Sheet("Browser privacy");
@@ -1602,7 +1619,7 @@ public class Main extends Activity {
                 s.item("Refresh model list",()->connect(remote));
             }
             s.caption("CLOUD PROVIDERS");
-            for(int kind:new int[]{6,3,4,7,8,9,10})service(s,kind);
+            for(int kind:new int[]{11,6,3,4,12,13,14,7,8,9,10})service(s,kind);
             s.caption("YOUR SERVER");
             service(s,5);service(s,0);service(s,1);
             s.caption("NOTEBOOKS");
@@ -1744,7 +1761,7 @@ public class Main extends Activity {
         if(saved&&!replace){
             s.block("Encrypted on this device. Reconnect using "+modes[mode]+" with the saved credentials and original endpoint.");
             TextView status=s.block("Ready");
-            Button use=button(kind==2?"Check saved notebook":"Fetch models with saved key",()->{
+            Button use=button(kind==2?"Check saved notebook":Cloud.keyless(kind)?"Fetch models":"Fetch models with saved key",()->{
                 if(busy||!ready())return;
                 status.setText("Connecting…");
                 verify(kind,null,s,status,false);
@@ -1758,8 +1775,8 @@ public class Main extends Activity {
         if(kind>=3)s.block("Quota: "+Cloud.quotaText[kind]);
         s.caption(kind==2?"NOTEBOOK":"CREDENTIALS");
         EditText url=kind==3||kind==4||Cloud.preset(kind)?null:s.field(kind==0?"https://ai.example.com/v1":kind==1?"https://…-8080.app.github.dev":kind==2?"owner/notebook-slug":"https://api.example.com/v1",false);
-        EditText key=s.field(kind==0||kind==5?"Model API key (optional)":kind==1?"Codespace GITHUB_TOKEN":kind==2?"Kaggle API token":Cloud.names[kind]+" API key",true);
-        EditText id=kind==0?s.field("Access client ID (optional)",true):null;
+        EditText key=s.field(kind==0||kind==5?"Model API key (optional)":kind==1?"Codespace GITHUB_TOKEN":kind==2?"Kaggle API token":Cloud.keyless(kind)?Cloud.names[kind]+" API key (optional)":Cloud.names[kind]+" API key",true);
+        EditText id=kind==0?s.field("Access client ID (optional)",true):kind==13?s.field("Cloudflare account ID",false):null;
         EditText secret=kind>1?null:s.field(kind==0?"Access client secret":"Model API key (optional)",true);
         CheckBox remember=new CheckBox(this);
         remember.setText("Remember on this device");remember.setTextColor(fg);
@@ -2055,7 +2072,7 @@ public class Main extends Activity {
             p.add(R.drawable.ic_hub,"Other providers","Connect a different cloud service",false,()->connections(true));
         }else{
             p.section("CLOUD PROVIDERS");
-            for(int kind:new int[]{6,3,4,7,8,9,10}){
+            for(int kind:new int[]{11,6,3,4,12,13,14,7,8,9,10}){
                 int k=kind;
                 p.add(providerIcons[k],Cloud.names[k],providerNote(k),false,()->configure(k));
             }

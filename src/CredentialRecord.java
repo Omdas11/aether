@@ -11,7 +11,7 @@ import org.json.JSONObject;
 /** Only connection inputs cross the storage boundary. Never serialize the chat session. */
 final class CredentialRecord {
     private static final String[] IDS={"tunnel","codespaces","kaggle","gemini","groq","custom",
-        "openrouter","sambanova","mistral","nim","zai"};
+        "openrouter","sambanova","mistral","nim","zai","kilo","requesty","cloudflare-ai","ovh"};
     static String slot(int kind){return "aether.credentials.v1."+IDS[kind];}
 
     static byte[] seal(Cloud c,SecretKey key)throws Exception{
